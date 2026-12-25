@@ -1,0 +1,171 @@
+"""Duel de portefeuilles fictifs : le vôtre contre une équipe d'agents Claude.
+
+    python duel.py decider vous "MSFT, NVDA, MC.PA" --egal --pourquoi "..."
+    python duel.py decider equipe "MSFT 12, XLV 20" --pourquoi "..."      (poids en %)
+    python duel.py point                                                    (met à jour le classement)
+
+Aucun ordre réel n'est passé.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+
+import engine
+
+ROOT = Path(__file__).parent
+JOURNAL = ROOT / "journal.jsonl"
+START, END = pd.Timestamp("2026-12-28"), pd.Timestamp("2027-06-28")
+BOOKS = {"vous": "Vous", "equipe": "Équipe d'agents", "solo": "Agent seul", "sp500": "S&P 500"}
+CLAUDE = ("equipe", "solo")
+EURO = (".PA", ".AS", ".DE", ".MI", ".MC", ".BR")
+FX = "EURUSD=X"
+
+
+def universe() -> tuple[dict, dict]:
+    data = json.loads((ROOT / "universe.json").read_text(encoding="utf-8"))
+    return data["stocks"], data["etfs"]
+
+
+def load_journal(path: Path = JOURNAL) -> list[dict]:
+    entries = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+    engine.verify(entries)
+    return entries
+
+
+def parse_weights(text: str, equal: bool = False) -> dict[str, float]:
+    """« MSFT 12, XLV 20 » en pourcentages, ou une simple liste avec ``equal``."""
+    weights: dict[str, float] = {}
+    for part in filter(None, (p.strip() for p in text.split(","))):
+        match = re.fullmatch(r"([A-Za-z0-9.\-]+)(?:\s+([\d.]+)\s*%?)?", part)
+        if not match or (match[2] is None) != equal:
+            raise ValueError(f"ligne illisible : {part!r}")
+        ticker = match[1].upper()
+        if ticker in weights:
+            raise ValueError(f"{ticker} apparaît deux fois")
+        weights[ticker] = 0.0 if equal else float(match[2]) / 100
+    return {t: 1 / len(weights) for t in weights} if equal else weights
+
+
+def to_dollars(opens: pd.DataFrame, closes: pd.DataFrame, sessions: pd.DatetimeIndex) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Convertit les valeurs en euros et aligne tout sur les séances de New York.
+
+    Un jour où Paris est fermé et New York ouvert, la valeur garde son dernier cours connu.
+    """
+    fx_open, fx_close = opens[FX].ffill(), closes[FX].ffill()
+    opens, closes = opens.drop(columns=FX), closes.drop(columns=FX)
+    for ticker in closes.columns:
+        if ticker.endswith(EURO):
+            last = closes[ticker].ffill()
+            opens[ticker] = opens[ticker].fillna(last.shift(1)) * fx_open
+            closes[ticker] = last * fx_close
+        elif "." in ticker:
+            raise ValueError(f"{ticker} : place boursière non gérée (seulement New York et zone euro)")
+    return opens.loc[sessions], closes.loc[sessions].ffill()
+
+
+def fetch(tickers: set[str], since: str = "2026-12-14", now: datetime | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Ouvertures et clôtures en dollars, dividendes compris, séances terminées seulement."""
+    import yfinance as yf
+
+    raw = yf.download(sorted({*tickers, "SPY", FX}), start=since, auto_adjust=True, progress=False, timeout=20)
+    now = (now or datetime.now(timezone.utc)).astimezone(engine.NEW_YORK)
+    today = pd.Timestamp(now.date())
+    raw = raw[raw.index <= (today if (now.hour, now.minute) >= (16, 20) else today - timedelta(days=1))]
+    opens, closes = raw["Open"].copy(), raw["Close"].copy()
+    absent = [t for t in tickers if closes[t].isna().all()]
+    if absent:
+        raise ValueError(f"aucun cours pour {', '.join(sorted(absent))}")
+    return to_dollars(opens, closes, closes.index[closes["SPY"].notna()])
+
+
+def week_of_execution(moment: datetime) -> tuple[int, int]:
+    """Semaine (année, numéro) du premier jour ouvré qui suit la décision, jamais avant le départ."""
+    day = pd.Timestamp(moment.astimezone(engine.NEW_YORK).date()) + pd.offsets.BDay(1)
+    return tuple(max(day, START).isocalendar())[:2]
+
+
+def decide(book: str, weights: dict[str, float], reason: str, now: datetime | None = None,
+           path: Path = JOURNAL) -> dict:
+    """Scelle une décision, datée par l'horloge et jamais par l'appelant."""
+    now = now or datetime.now(timezone.utc)
+    if book not in BOOKS:
+        raise ValueError(f"portefeuille inconnu : {book}")
+    engine.check_claude_limits(weights, *universe()) if book in CLAUDE else engine.check_weights(weights)
+    entries = load_journal(path)
+    today = now.astimezone(engine.NEW_YORK).date()
+    for old in (e for e in entries if e["portefeuille"] == book):
+        moment = datetime.fromisoformat(old["decide_le"])
+        done = max(pd.Timestamp(moment.astimezone(engine.NEW_YORK).date()) + pd.offsets.BDay(1), START)
+        if week_of_execution(moment) == week_of_execution(now) and done <= pd.Timestamp(today):
+            raise ValueError("une seule décision par semaine : celle de cette semaine est déjà exécutée")
+    entry = engine.seal({"n": len(entries) + 1, "portefeuille": book, "decide_le": now.isoformat(timespec="seconds"),
+                         "poids": weights, "pourquoi": reason}, entries)
+    with path.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry
+
+
+def orders_of(book: str, entries: list[dict], sessions: pd.DatetimeIndex) -> list[tuple[pd.Timestamp, dict]]:
+    sessions = sessions[(sessions >= START) & (sessions <= END)]
+    found = ((engine.execution_date(datetime.fromisoformat(e["decide_le"]), sessions), e["poids"])
+             for e in entries if e["portefeuille"] == book)
+    return [(day, weights) for day, weights in found if day is not None]
+
+
+def standings() -> dict:
+    """Tout ce que montre le tableau de bord."""
+    entries, (stocks, _) = load_journal(), universe()
+    opens, closes = fetch({t for e in entries for t in e["poids"]} | set(stocks))
+    opens, closes = opens[opens.index <= END], closes[closes.index <= END]
+    books = {}
+    for book, label in BOOKS.items():
+        orders = [(START, {"SPY": 1.0})] if book == "sp500" else orders_of(book, entries, closes.index)
+        if START not in closes.index:
+            orders = []
+        nav, trades, weights = engine.simulate(orders, opens, closes)
+        mine = [e for e in entries if e["portefeuille"] == book]
+        books[book] = {"label": label, "nav": nav, "trades": trades, "poids": weights,
+                       "vise": mine[-1]["poids"] if mine else {}, "decisions": mine, **engine.metrics(nav)}
+    names = [t for t in stocks if START in closes.index and opens.loc[START, t] > 0 and closes.loc[START:, t].notna().all()]
+    luck = engine.random_navs(names, START, opens, closes) if names else pd.DataFrame()
+    for data in books.values():
+        data["mieux_que_hasard"] = (float((luck.iloc[-1] < data["nav"].iloc[-1]).mean())
+                                    if len(luck) and len(data["nav"]) else None)
+    return {"books": books, "hasard": luck, "derniere_seance": closes.index[-1]}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="commande", required=True)
+    new = commands.add_parser("decider")
+    new.add_argument("portefeuille", choices=["vous", *CLAUDE])
+    new.add_argument("poids")
+    new.add_argument("--egal", action="store_true", help="même poids pour chaque ligne")
+    new.add_argument("--pourquoi", default="")
+    commands.add_parser("point")
+    args = parser.parse_args()
+    if args.commande == "decider":
+        weights = parse_weights(args.poids, args.egal)
+        engine.check_weights(weights)
+        fetch(set(weights))      # refuse une valeur sans cours avant de sceller
+        entry = decide(args.portefeuille, weights, args.pourquoi)
+        print(f"Décision n° {entry['n']} scellée ({BOOKS[args.portefeuille]}), empreinte {entry['hash'][:12]}")
+        return
+    from dashboard import write
+
+    result = standings()
+    for data in result["books"].values():
+        score = "en attente de la première séance" if data["rendement"] is None else (
+            f"{data['rendement']:+.2%}, perte max {data['perte_max']:.2%}, mieux que {data['mieux_que_hasard']:.0%} des tirages")
+        print(f"{data['label']:<16} {score}")
+    print(f"Tableau de bord : {write(result, ROOT / 'tableau.html')}")
+
+
+if __name__ == "__main__":
+    main()
