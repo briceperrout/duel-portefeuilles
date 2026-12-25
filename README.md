@@ -1,7 +1,21 @@
 # Duel de portefeuilles
 
-Un portefeuille choisi par une personne contre deux portefeuilles choisis par des agents Claude, en temps réel et
-avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conseil en investissement.
+[![Contrôle](https://github.com/briceperrout/duel-portefeuilles/actions/workflows/controle.yml/badge.svg)](https://github.com/briceperrout/duel-portefeuilles/actions/workflows/controle.yml)
+
+Des agents d'IA savent-ils vraiment choisir des actions, ou ont-ils seulement de la chance ? Une personne et deux
+portefeuilles d'agents Claude s'affrontent en temps réel pendant six mois, avec 100 000 $ **fictifs** chacun.
+
+![Chaque samedi : trois analystes, un vérificateur de faits, puis une équipe, un agent seul et cinq prévisionnistes. Tout est publié avant l'ouverture du lundi et contrôlé par GitHub.](images/semaine.svg)
+
+Trois choix distinguent ce projet d'un backtest classique :
+
+- **Aucune triche avec le temps.** Les décisions portent sur un avenir que personne ne connaît, modèle compris. Elles sont
+  publiées avant l'ouverture, et GitHub vérifie qu'aucune ligne ne change ensuite.
+- **La chance est mesurée.** Les agents affrontent aussi une règle automatique sans IA et 500 portefeuilles tirés au sort.
+- **Les limites sont écrites d'avance.** Le critère, le test et ses chances de détecter un vrai talent ont été fixés avant tout résultat.
+
+**Dates** : du 28 décembre 2026 au 28 juin 2027. Premières prévisions notées fin janvier 2027. Aucun ordre réel
+n'est passé et rien ici n'est un conseil en investissement.
 
 ## Règles
 
@@ -21,7 +35,7 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
 | Portefeuille | Rôle |
 |---|---|
 | Vous | L'adversaire |
-| Équipe d'agents | Trois analystes, un haussier, un baissier, puis un directeur des risques qui décide |
+| Équipe d'agents | Trois analystes, un vérificateur de faits, un haussier, un baissier, puis un directeur des risques qui décide |
 | Agent seul | Lit les mêmes rapports et décide sans débat : l'écart avec l'équipe mesure l'utilité du débat |
 | Règle automatique | Les dix actions du S&P 100 qui ont le plus monté en six mois, à parts égales, sans IA. Recalculée chaque semaine ; rien ne bouge si la liste est la même. L'écart avec les agents mesure ce que leur analyse ajoute à la simple tendance |
 | S&P 500 | ETF SPY acheté au départ et conservé |
@@ -84,6 +98,12 @@ Le déroulé de chaque semaine est dans [PROTOCOLE.md](PROTOCOLE.md).
 ## Limites
 
 - Six mois et cinq portefeuilles : une victoire ne prouve pas une compétence. Comparer au hasard et au risque pris.
+- Les agents se trompent parfois sur les faits. Au départ, un rapport donnait NVIDIA sans PDG permanent alors que Jensen Huang avait
+  été rétabli le 23 novembre 2026, et l'équipe a cité cette « direction incertaine » pour écarter l'action. La décision est restée
+  scellée ; un vérificateur de faits a été ajouté à partir du 2 janvier 2027. Avant de l'adopter, des erreurs ont
+  été cachées exprès dans un dossier d'essai : la première version a confirmé l'erreur sur NVIDIA ; la version corrigée, qui cherche
+  aussi si chaque fait a été annulé depuis, a trouvé les deux erreurs cachées, dans deux essais sur deux. C'est peu d'essais : il en
+  laissera sans doute passer.
 - Les agents ne donnent pas deux fois la même réponse. Leurs rapports sont conservés dans `dossiers/`, pas leur hasard.
 - L'agent qui coordonne l'expérience connaît le portefeuille adverse, pas ceux qui décident.
 - Tous les agents utilisent le même modèle, Claude Opus 5.6 au départ du duel : leur accord ne prouve rien. À partir de 2027,
@@ -92,3 +112,7 @@ Le déroulé de chaque semaine est dans [PROTOCOLE.md](PROTOCOLE.md).
   départ ont été prises sans elles.
 - Si une action détenue n'a plus de cours chez Yahoo, le classement s'arrête avec une erreur : il faudra la traiter à la main.
 - Les cours viennent de Yahoo ; l'ouverture est supposée accessible au prix affiché.
+
+## Licence
+
+[MIT](LICENSE) pour le code. Les cours et données financières viennent de Yahoo et restent soumis à ses conditions.

@@ -49,3 +49,12 @@ def test_table_measures_each_period(monkeypatch):
     row = dossier.build()[0].loc["MSFT"]
     assert [row[c] for c in ("perf_1sem", "perf_1m", "perf_3m", "perf_6m")] == [round(250 / (250 - n) - 1, 3) for n in (5, 21, 63, 126)]
     assert row["cours"] == 250 and row["potentiel_analystes"] == .2 and row["ecart_plus_haut_1an"] == 0
+
+
+def test_folder_explains_its_numbers(monkeypatch, tmp_path, change):
+    table = pd.DataFrame({"cours": [1.0]}, index=["SPY"])
+    table.attrs["seance"] = "2026-12-31"
+    monkeypatch.setattr(dossier, "build", lambda: (table, change))
+    dossier.save(tmp_path / "x")
+    assert sorted(p.name for p in (tmp_path / "x").iterdir()) == ["chiffres.csv", "correlations.csv", "liens.csv", "notice.md"]
+    assert "2026-12-31" in (tmp_path / "x/notice.md").read_text(encoding="utf-8")

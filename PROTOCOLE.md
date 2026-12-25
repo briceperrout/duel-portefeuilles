@@ -34,11 +34,35 @@ Consignes communes à tous les agents, à recopier dans chaque demande :
 | Actualité | chiffres.csv, web | 2-actualite.md | Faits datés de la semaine passée, calendrier à venir, liens. Une douzaine de recherches au plus. Signaler le non confirmé. 500 à 800 mots |
 | Fondamentaux | chiffres.csv, web | 3-fondamentaux.md | Résultats publiés dans la semaine, valorisations, révisions des prévisions de bénéfices (rev_benef, analystes_hausse, analystes_baisse), données douteuses. Huit recherches au plus. 500 à 800 mots |
 
+Tous les agents, à chaque étape, lisent aussi notice.md : date des cours et sens des colonnes.
+
 Les analystes donnent des éléments, jamais de portefeuille ni de poids.
+
+Une fois les trois rapports écrits, un seul agent avant le débat :
+
+**Vérificateur de faits** : lit 1, 2, 3 et chiffres.csv, avec le web, écrit verification.md. 300 à 600 mots, vingt recherches au
+plus. Consigne à recopier :
+
+> Ton travail est de trouver ce qui est faux ou périmé, pas de résumer. D'abord, relève toutes les contradictions entre les
+> trois rapports, et entre eux et chiffres.csv. Ensuite, choisis les six à huit faits qui pèseraient le plus dans une décision,
+> surtout ceux marqués non confirmés, venus d'une seule source ou susceptibles d'avoir changé depuis (direction d'une
+> entreprise, loi, accord, prévision). Vérifie chacun à la source d'origine : SEC, communiqué de la société, Fed, BLS, texte
+> officiel ; sinon deux médias indépendants. Un fait vrai le jour où il a été publié peut avoir été annulé depuis. Pour chaque
+> situation qui dure (dirigeant, loi, accord, enquête, prévision), fais donc deux recherches : une avec des mots neutres, qui
+> ne supposent pas que le fait est encore vrai, et une qui suppose le contraire (annulé, revenu, remplacé, prolongé, corrigé).
+> Pour une entreprise, ouvre son document officiel le plus récent sur le sujet, pas celui qui a annoncé la nouvelle. Verdict,
+> chaque fois avec le lien et la date de la source : CONFIRMÉ, seulement si la source la plus récente trouvée le dit encore ;
+> FAUX OU PÉRIMÉ, avec la version exacte et sa date ; NON VÉRIFIABLE, si tu n'as que l'annonce d'origine et aucune
+> confirmation plus récente. Commence par la liste des corrections. Aucun avis d'investissement, aucun conseil d'achat ou de vente. Ne modifie pas les rapports.
+
+S'il échoue deux fois, continuer sans lui et le signaler à l'étape 5.
 
 ## 3. Débat et décisions
 
-En parallèle, une fois les trois rapports écrits, sans web (tout le monde décide sur la même information) :
+Tous les agents de cette étape, sauf le prévisionniste n° 2, lisent aussi verification.md. Leur préciser : « En cas de désaccord
+avec un rapport, verification.md l'emporte. Un fait NON VÉRIFIABLE ne justifie pas à lui seul une décision. »
+
+En parallèle, une fois verification.md écrit, sans web (tout le monde décide sur la même information) :
 
 - **Haussier** : lit 1, 2, 3 et chiffres.csv, écrit 4-haussier.md (8 à 10 meilleures occasions, ce qui prouverait qu'il a tort).
 - **Baissier** : lit 1, 2, 3 et chiffres.csv, écrit 5-baissier.md (risques, paris qui tomberaient ensemble, refuges).
@@ -111,5 +135,5 @@ l'ordinateur. Jamais d'envoi forcé : si GitHub refuse, laisser le commit en loc
 ## 5. Rendre compte
 
 En français, court : notes des prévisions (nombre terminé, classement, verdict tel que le programme l'affiche, sans en tirer plus), classement (rendement, perte maximale, part du hasard battue), ce qui a fait bouger chaque
-portefeuille, changements décidés et pourquoi, ce qui a échoué. Rappeler qu'un écart de quelques semaines ne prouve rien.
+portefeuille, changements décidés et pourquoi, corrections du vérificateur de faits, ce qui a échoué. Rappeler qu'un écart de quelques semaines ne prouve rien.
 Aucun conseil sur le portefeuille de l'utilisateur, qui garde ses propres choix.

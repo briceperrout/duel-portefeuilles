@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 984 372" role="img" aria-labelledby="titre desc">
+<title id="titre">Déroulé d'une semaine du duel</title>
+<desc id="desc">Les données passent par trois analystes, puis un vérificateur de faits. Une équipe, un agent seul et cinq prévisionnistes répondent séparément. Tout est scellé et publié avant l'ouverture du lundi, puis contrôlé par GitHub.</desc>
+<style>
+text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-anchor:middle}
+.bg{fill:#fff}.box{fill:#f6f6f4;stroke:#c2c2c2}.hot{fill:#e8f1fd;stroke:#257de0}.t{font-size:15px;font-weight:600;fill:#191919}.s{font-size:13px;fill:#5c5c5c}.a{fill:none;stroke:#8a8a8a;stroke-width:1.5}.h{fill:#8a8a8a}
+@media(prefers-color-scheme:dark){.bg{fill:#111}.box{fill:#1d1d1d;stroke:#4a4a4a}.hot{fill:#14273d;stroke:#338ced}.t{fill:#efefef}.s{fill:#adadad}.a{stroke:#808080}.h{fill:#808080}}
+</style>
+<defs><marker id="f" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="h" d="M0 0L8 4L0 8z"/></marker></defs>
+<rect class="bg" width="984" height="372" rx="10"/>
+<text class="t" x="492" y="32">Chaque samedi</text>
+<rect class="box " x="16" y="146" width="144" height="70" rx="8"/>
+<text class="t" x="88.0" y="177">Données</text>
+<text class="s" x="88.0" y="195">cours et bénéfices</text>
+<rect class="box " x="196" y="56" width="170" height="70" rx="8"/>
+<text class="t" x="281.0" y="87">Marché</text>
+<text class="s" x="281.0" y="105">analyste des prix</text>
+<rect class="box " x="196" y="146" width="170" height="70" rx="8"/>
+<text class="t" x="281.0" y="177">Actualité</text>
+<text class="s" x="281.0" y="195">analyste du web</text>
+<rect class="box " x="196" y="236" width="170" height="70" rx="8"/>
+<text class="t" x="281.0" y="267">Fondamentaux</text>
+<text class="s" x="281.0" y="285">analyste des comptes</text>
+<rect class="box hot" x="402" y="146" width="160" height="70" rx="8"/>
+<text class="t" x="482.0" y="177">Vérificateur de faits</text>
+<text class="s" x="482.0" y="195">corrige à la source</text>
+<rect class="box " x="598" y="56" width="184" height="70" rx="8"/>
+<text class="t" x="690.0" y="78">Équipe</text>
+<text class="s" x="690.0" y="96">haussier contre baissier,</text>
+<text class="s" x="690.0" y="114">puis décision</text>
+<rect class="box " x="598" y="146" width="184" height="70" rx="8"/>
+<text class="t" x="690.0" y="177">Agent seul</text>
+<text class="s" x="690.0" y="195">décide sans débat</text>
+<rect class="box " x="598" y="236" width="184" height="70" rx="8"/>
+<text class="t" x="690.0" y="267">Cinq prévisionnistes</text>
+<text class="s" x="690.0" y="285">100 actions chacun</text>
+<rect class="box hot" x="818" y="56" width="150" height="250" rx="8"/>
+<text class="t" x="893.0" y="141">Scellé et publié</text>
+<text class="s" x="893.0" y="159">avant l&#x27;ouverture</text>
+<text class="s" x="893.0" y="177">du lundi</text>
+<text class="s" x="893.0" y="195"></text>
+<text class="s" x="893.0" y="213">puis contrôlé</text>
+<text class="s" x="893.0" y="231">par GitHub</text>
+<path class="a" d="M160 181.0H178.0V91.0H194" marker-end="url(#f)"/>
+<path class="a" d="M366 91.0H384.0V181.0H400" marker-end="url(#f)"/>
+<path class="a" d="M562 181.0H580.0V91.0H596" marker-end="url(#f)"/>
+<path class="a" d="M782 91.0H816" marker-end="url(#f)"/>
+<path class="a" d="M160 181.0H194" marker-end="url(#f)"/>
+<path class="a" d="M366 181.0H400" marker-end="url(#f)"/>
+<path class="a" d="M562 181.0H596" marker-end="url(#f)"/>
+<path class="a" d="M782 181.0H816" marker-end="url(#f)"/>
+<path class="a" d="M160 181.0H178.0V271.0H194" marker-end="url(#f)"/>
+<path class="a" d="M366 271.0H384.0V181.0H400" marker-end="url(#f)"/>
+<path class="a" d="M562 181.0H580.0V271.0H596" marker-end="url(#f)"/>
+<path class="a" d="M782 271.0H816" marker-end="url(#f)"/>
+<text class="s" x="492" y="345">En face : une personne, une règle automatique, le S&amp;P 500 et 500 portefeuilles tirés au sort</text>
+</svg>

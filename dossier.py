@@ -3,6 +3,7 @@
 chiffres.csv : une ligne par valeur (cours, fondamentaux, révisions des prévisions de bénéfices).
 liens.csv : pour chaque valeur, sa sensibilité au marché et les actions qui bougent le plus et le moins avec elle.
 correlations.csv : la matrice complète.
+notice.md : date des cours et sens de chaque colonne, pour que les agents ne devinent rien.
 """
 from __future__ import annotations
 
@@ -18,6 +19,24 @@ from duel import universe
 
 FIELDS = {"forwardPE": "per_prevu", "trailingPE": "per_passe", "revenueGrowth": "croissance_ca", "earningsGrowth": "croissance_benef",
           "profitMargins": "marge_nette", "beta": "beta", "targetMeanPrice": "objectif_analystes", "currentPrice": "_prix"}
+
+
+NOTICE = """# Notice du dossier
+
+Cours de clôture du {seance}, dernière séance terminée à la préparation du dossier. Source : Yahoo.
+
+- perf_1sem, 1m, 3m, 6m : variation sur 5, 21, 63 et 126 séances, dividendes compris. perf_1an : sur les douze derniers mois.
+- volatilite_3m : annualisée, sur 63 séances. ecart_plus_haut_1an et ecart_moyenne_200j : écart du cours à ces repères.
+- per_prevu : cours divisé par le bénéfice attendu selon Yahoo, en général celui de l'exercice suivant. Ne pas le comparer
+  directement au PER à douze mois d'un indice. per_passe : sur les douze derniers mois, éléments exceptionnels compris.
+- croissance_ca, croissance_benef : dernier trimestre publié contre le même trimestre un an avant. marge_nette : sur douze mois.
+- rev_benef_30j, rev_benef_90j : variation, depuis 30 ou 90 jours, du bénéfice par action attendu pour l'exercice suivant
+  entier. Vide si le bénéfice de départ était nul ou négatif. Ne pas comparer à une révision trimestrielle.
+- analystes_hausse_30j, analystes_baisse_30j : nombre de révisions sur ce même exercice, en 30 jours.
+- prochains_resultats : date indiquée par Yahoo, parfois estimée. potentiel_analystes : objectif moyen contre cours.
+- Tous les écarts sont en fraction : 0,05 veut dire 5 %. Une case vide est une donnée absente, pas un zéro.
+- liens.csv et correlations.csv : variations quotidiennes des 126 dernières séances.
+"""
 
 
 def revisions(trend: pd.DataFrame, counts: pd.DataFrame) -> dict:
@@ -107,12 +126,13 @@ def build() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def save(folder: Path) -> pd.DataFrame:
-    """Écrit les trois fichiers et rend les variations quotidiennes."""
+    """Écrit les fichiers du dossier et rend les variations quotidiennes."""
     folder.mkdir(parents=True, exist_ok=True)
     table, change = build()
     table.to_csv(folder / "chiffres.csv", index_label="ticker")
     summary, matrix = links(change, universe()[0])
     summary.to_csv(folder / "liens.csv", index_label="ticker", float_format="%.2f")
+    (folder / "notice.md").write_text(NOTICE.format(seance=table.attrs["seance"]), encoding="utf-8")
     matrix.round(2).to_csv(folder / "correlations.csv", index_label="ticker")
     print("séance", table.attrs["seance"], "| cases vides :", {k: int(v) for k, v in table.isna().sum().items() if v})
     return change
