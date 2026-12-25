@@ -27,6 +27,7 @@ th{color:var(--ink2);font-weight:500;font-size:13px}th:first-child,td:first-chil
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:13px;display:none;white-space:nowrap}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.cols section{margin:0}
 .why{border-top:1px solid var(--grid);padding:12px 0}.why p{margin:4px 0;white-space:pre-line}.meta{color:var(--ink2);font-size:13px}
+@media(max-width:600px){.plot{overflow-x:auto}.plot svg{width:640px}}
 details{margin-top:12px}summary{cursor:pointer;color:var(--ink2)}
 """
 
