@@ -74,7 +74,7 @@ def test_unfinished_forecasts_are_not_scored():
 
 
 def rows(p, reussi, weeks=1):
-    return pd.DataFrame({"semaine": np.repeat(range(weeks), len(p) // weeks), "ticker": "A", "p": p, "tendance": .55, "ecart": 0, "reussi": reussi})
+    return pd.DataFrame({"semaine": np.repeat(range(weeks), len(p) // weeks), "ticker": "A", "p": p, "tendance": .55, "moyenne": np.nan, "desaccord": np.nan, "ecart": 0, "reussi": reussi})
 
 
 def test_scores_by_hand():
@@ -100,3 +100,40 @@ def test_ranking_rewards_order_not_boldness():
     assert pv._ranking(data, "p") == pytest.approx(1)
     assert pv._ranking(data.assign(ecart=-data["ecart"]), "p") == pytest.approx(-1)
     assert pv._ranking(data.assign(p=.5), "p") is None
+
+
+def write_opinions(folder, *levels):
+    for number, level in enumerate(levels, 2):
+        (folder / f"previsions-{number}.json").write_text(json.dumps({"probabilites": {t: level for t in pv.panel(MONDAY)}}))
+
+
+def test_group_averages_five_opinions_and_keeps_them(folder, tmp_path):
+    path = tmp_path / "p.jsonl"
+    write_opinions(folder, 50, 40, 55, 45)
+    with pytest.raises(ValueError, match="d'abord"):
+        pv.seal_group(folder, utc("2026-12-26T10:00"), path)
+    pv.seal(folder, utc("2026-12-26T10:00"), path)
+    group = pv.seal_group(folder, utc("2026-12-27T10:00"), path)
+    assert set(group["moyenne"].values()) == {.5} and len(group["avis"]) == 5
+    with pytest.raises(ValueError, match="déjà"):
+        pv.seal_group(folder, utc("2026-12-27T11:00"), path)
+    table = pv.outcomes(duel.load_journal(path), *[pd.DataFrame({"SPY": [1.0]}, index=[MONDAY])] * 2)
+    assert len(table) == 20 and table["desaccord"].iloc[0] == pytest.approx(np.std([.6, .5, .4, .55, .45]))
+
+
+def test_group_cannot_be_sealed_after_the_open(folder, tmp_path):
+    path = tmp_path / "p.jsonl"
+    write_opinions(folder, 50, 40, 55, 45)
+    pv.seal(folder, utc("2026-12-26T10:00"), path)
+    with pytest.raises(ValueError, match="trop tard"):
+        pv.seal_group(folder, utc("2026-12-28T15:00"), path)
+
+
+def test_group_is_compared_on_the_same_forecasts():
+    table = rows([.8, .8, .8, .2], [1, 0, 1, 1]).assign(moyenne=[.6, .6, np.nan, .5], desaccord=[.01, .02, np.nan, .09])
+    group = pv.score(table)["groupe"]
+    assert group["nombre"] == 3
+    assert group["erreur"] == pytest.approx((.16 + .36 + .25) / 3)
+    assert group["gain"] == pytest.approx((.04 + .64 + .64) / 3 - group["erreur"])
+    assert group["bon_sens_accord"] == .5 and group["bon_sens_desaccord"] is None
+    assert pv.score(rows([.6], [1]))["groupe"] is None

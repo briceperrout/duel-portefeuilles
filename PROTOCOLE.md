@@ -37,8 +37,10 @@ En parallèle, une fois les trois rapports écrits, sans web (tout le monde déc
 - **Haussier** : lit 1, 2, 3 et chiffres.csv, écrit 4-haussier.md (8 à 10 meilleures occasions, ce qui prouverait qu'il a tort).
 - **Baissier** : lit 1, 2, 3 et chiffres.csv, écrit 5-baissier.md (risques, paris qui tomberaient ensemble, refuges).
 - **Agent seul** : lit 1, 2, 3, chiffres.csv et etat-solo.json, écrit solo.json et solo.md.
-- **Prévisionniste**, seulement si panel.json existe : lit 1, 2, 3, chiffres.csv et panel.json, écrit previsions.json. Il ne
-  gère aucun portefeuille. Lui recopier ceci, sans rien ajouter sur les notes passées :
+- **Cinq prévisionnistes**, seulement si panel.json existe : chacun lit 1, 2, 3, chiffres.csv et panel.json, et écrit son propre
+  fichier : previsions.json pour le premier, previsions-2.json à previsions-5.json pour les autres. Ils ne gèrent aucun
+  portefeuille, reçoivent exactement la même demande et ignorent les réponses des autres. Leur recopier ceci, sans rien
+  ajouter sur les notes passées :
 
 > Pour chaque action de panel.json, quelle est la probabilité que son rendement (dividendes compris) dépasse celui du
 > S&P 500 (SPY), entre l'ouverture du lundi de la semaine à venir et la clôture de la vingtième séance ? Notation : score de
@@ -63,10 +65,17 @@ Le directeur des risques ne lit pas les fichiers `solo`, et l'agent seul ne lit 
 
 ## 4. Sceller
 
-`./sceller.sh solo <dossier>/solo.json` puis `./sceller.sh equipe <dossier>/equipe.json`. Puis
-`.venv/bin/python duel.py regle <dossier>` : la règle automatique se calcule seule, sans agent ni retouche. Puis
-`.venv/bin/python previsions.py sceller <dossier>` si previsions.json existe. Si le code refuse une décision,
-renvoyer l'erreur exacte à l'agent concerné, une seule fois ; après un second refus, le portefeuille reste tel quel.
+Dans cet ordre, sans attendre entre deux commandes :
+
+1. `./sceller.sh solo <dossier>/solo.json`
+2. `./sceller.sh equipe <dossier>/equipe.json`
+3. `.venv/bin/python duel.py regle <dossier>` : la règle automatique se calcule seule, sans agent ni retouche.
+4. `.venv/bin/python previsions.py sceller <dossier>`, si previsions.json existe.
+5. `.venv/bin/python previsions.py groupe <dossier>`, si les cinq avis existent. Refusé si le marché a ouvert depuis l'étape 4.
+
+Si le code refuse une décision ou un avis, renvoyer l'erreur exacte à l'agent concerné, une seule fois. Après un second refus,
+le portefeuille reste tel quel ; pour les prévisions, sceller seulement celle du premier agent et le signaler.
+
 Relancer `.venv/bin/python duel.py point`.
 
 Puis publier : `git add dossiers journal.jsonl previsions.jsonl`, un commit qui ne contient que ces fichiers, et `git push origin main`.

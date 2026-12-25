@@ -47,3 +47,17 @@ def test_forecast_section():
              "calibration": [{"tranche": "55 à 60 %", "nombre": 40, "annonce": .57, "reel": .55}]}
     assert "peut venir de la chance" in dashboard.render(fake(60) | {"previsions": {"notes": notes, "derniere": last}})
     assert "Prévisions notées" not in dashboard.render(fake(1) | {"previsions": {"notes": waiting["notes"], "derniere": None}})
+
+
+def test_group_row_and_opinions():
+    last = {"semaine": "2026-12-28", "probabilites": {"AAPL": .56}, "pourquoi": {}}
+    group = {"semaine": "2026-12-28", "moyenne": {"AAPL": .512}, "avis": [{"AAPL": .56}, {"AAPL": .46}]}
+    team = {"nombre": 200, "erreur": .244, "bon_sens": .54, "classement": .05, "gain": .002, "gain_90": (.001, .003),
+            "bon_sens_accord": .55, "bon_sens_desaccord": None}
+    notes = {"terminees": 200, "en_cours": 0, "semaines": 10, "erreur": .246, "erreur_tendance": .251, "gain_90": None, "bon_sens": .53,
+             "bon_sens_tendance": .49, "classement": None, "classement_tendance": None, "groupe": team, "calibration": []}
+    page = dashboard.render(fake(1) | {"previsions": {"notes": notes, "derniere": last, "groupe": group}})
+    assert "Moyenne de cinq agents" in page and "La moyenne fait mieux que l’agent seul" in page
+    assert "51,2 %" in page and "46 % à 56 %" in page
+    old = dashboard.render(fake(1) | {"previsions": {"notes": notes, "derniere": last, "groupe": group | {"semaine": "2026-12-21"}}})
+    assert "Avis extrêmes" not in old

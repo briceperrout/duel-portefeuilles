@@ -34,6 +34,9 @@ probabilités sont scellées dans `previsions.jsonl` avant l'ouverture, puis not
 - **Bon sens** : part des avis du bon côté de 50 %.
 - **Classement** : corrélation de rang entre probabilités et écarts réels.
 - **Repères** : pile ou face, et une règle mécanique « la tendance continue » (55 % si l'action a battu l'indice sur six mois).
+- **Moyenne de cinq agents** : cinq agents répondent séparément à la même question ; le premier sert aussi d'« agent seul ». La
+  moyenne réduit la part de hasard de chaque réponse, pas les erreurs communes : c'est le même modèle et le même dossier.
+- **Désaccord** : écart-type des cinq avis. On regarde si les erreurs sont plus fréquentes quand les avis divergent.
 - **Marge d'erreur** : intervalle à 90 % par blocs de quatre semaines, car les fenêtres se chevauchent.
 
 Vingt-deux séries sont prévues, soit 440 prévisions. Elles ne valent pas 440 essais indépendants. Ces prévisions sont à
@@ -51,6 +54,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt              
 .venv/bin/python semaine.py                                                     # dossier de la semaine et état des agents
 .venv/bin/python duel.py regle dossiers/2027-01-04                              # règle automatique de la semaine
 .venv/bin/python previsions.py sceller dossiers/2027-01-04                       # scelle les prévisions de la semaine
+.venv/bin/python previsions.py groupe dossiers/2027-01-04                        # scelle la moyenne des cinq avis
 ./sceller.sh equipe dossiers/2027-01-04/equipe.json                             # scelle la décision d’un agent
 .venv/bin/python -m pytest                                                      # tests, sans réseau
 ```
