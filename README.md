@@ -1,0 +1,40 @@
+# Duel de portefeuilles
+
+Un portefeuille choisi par une personne contre deux portefeuilles choisis par des agents Claude, en temps réel et
+avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conseil en investissement.
+
+## Règles
+
+- **Durée** : de l'ouverture de New York du 28 décembre 2026 au 28 juin 2027, 100 000 $ fictifs chacun.
+- **Décisions** : une par semaine au plus. Une décision s'exécute à l'ouverture de la première séance qui suit le jour
+  (heure de New York) où elle est scellée : personne ne décide en connaissant le prix.
+- **Pour tous** : pas de levier, pas de vente à découvert, frais de 0,05 % du montant échangé, dividendes compris.
+  Les valeurs en euros sont converties en dollars. Les liquidités ne rapportent rien.
+- **Pour les agents** : S&P 100 et 21 ETF seulement, 15 % maximum par action et 25 % par ETF. Le code refuse le reste.
+- **Journal** : `journal.jsonl` enchaîne les décisions par empreinte. En modifier une ancienne casse les suivantes.
+
+## Concurrents
+
+| Portefeuille | Rôle |
+|---|---|
+| Vous | L'adversaire |
+| Équipe d'agents | Trois analystes, un haussier, un baissier, puis un directeur des risques qui décide |
+| Agent seul | Lit les mêmes rapports et décide sans débat : l'écart avec l'équipe mesure l'utilité du débat |
+| S&P 500 | ETF SPY acheté au départ et conservé |
+| Hasard | 500 portefeuilles de huit actions du S&P 100 tirées au sort et conservées |
+
+## Utilisation
+
+```bash
+.venv/bin/python duel.py point                                                  # classement et tableau.html
+.venv/bin/python duel.py decider vous "MSFT 40, MC.PA 35" --pourquoi "..."      # poids en %, le reste en liquidités
+.venv/bin/python dossier.py 2027-01-04                                          # dossier chiffré de la semaine
+.venv/bin/python -m pytest                                                      # tests, sans réseau
+```
+
+## Limites
+
+- Six mois et quatre portefeuilles : une victoire ne prouve pas une compétence. Comparer au hasard et au risque pris.
+- Les agents ne donnent pas deux fois la même réponse. Leurs rapports sont conservés dans `dossiers/`, pas leur hasard.
+- L'agent qui coordonne l'expérience connaît le portefeuille adverse, pas ceux qui décident.
+- Les cours viennent de Yahoo ; l'ouverture est supposée accessible au prix affiché.
