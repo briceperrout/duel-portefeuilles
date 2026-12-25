@@ -30,6 +30,11 @@ def test_panel_is_random_but_fixed():
     assert len(set(pv.panel(MONDAY))) == 20 and "GOOG" not in pv.panel(MONDAY)
 
 
+def test_trend_rule_follows_the_past():
+    table = pd.DataFrame({"perf_6m": {"A": .3, "B": .1, "SPY": .2}})
+    assert pv.trend_rule(table, ["A", "B"]) == {"A": .55, "B": .45}
+
+
 def test_seal_then_refuse_a_second_series(folder, tmp_path):
     path = tmp_path / "p.jsonl"
     entry = pv.seal(folder, utc("2026-12-26T10:00"), path)

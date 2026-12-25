@@ -21,7 +21,7 @@ from dashboard import write
 
 def next_monday(now: datetime) -> pd.Timestamp:
     """Lundi de la semaine où une décision prise maintenant serait exécutée."""
-    day = pd.Timestamp(now.astimezone(engine.NEW_YORK).date()) + pd.offsets.BDay(1)
+    day = engine.next_session(now)
     return day - pd.Timedelta(days=day.weekday())
 
 
@@ -43,14 +43,14 @@ def write_states(result: dict, folder: Path, change: pd.DataFrame) -> None:
         (folder / f"etat-{name}.json").write_text(text, encoding="utf-8")
 
 
-def main() -> None:
+def main(now: datetime | None = None) -> None:
     result = duel.standings()
     write(result, duel.ROOT / "tableau.html")
     for book in result["books"].values():
         print(book["label"], *(f"{book[k]:+.2%}" if book[k] is not None else "–" for k in ("rendement", "perte_max")),
               "bat le hasard :", "–" if book["mieux_que_hasard"] is None else f"{book['mieux_que_hasard']:.0%}")
     print(previsions.summary(result["previsions"]["notes"]))
-    monday = next_monday(datetime.now(timezone.utc))
+    monday = next_monday(now or datetime.now(timezone.utc))
     if monday >= duel.END:
         print("TERMINÉ : plus aucune décision à prendre, dernière séance le", duel.END.date())
         return

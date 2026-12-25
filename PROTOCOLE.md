@@ -16,10 +16,13 @@ l'étape 5. Une erreur `aucun cours pour` ou `panne probable` arrête tout : rel
 
 ## 2. Trois analystes, en parallèle
 
+Lancer tous les agents sans préciser de modèle : ils prennent celui de la session. Noter l'identifiant exact de ce modèle
+(par exemple `claude-opus-5-6`), écrit `<modèle>` à l'étape 4. S'il a changé depuis la semaine précédente, le signaler à l'étape 5.
+
 Consignes communes à tous les agents, à recopier dans chaque demande :
 
 > Portefeuille FICTIF, expérience éducative, aucun ordre réel. Le duel va du 28 décembre 2026 au 28 juin 2027, révision
-> une fois par semaine. Achats seulement, sans levier, 15 % maximum par action, 25 % par ETF, univers fermé (symboles
+> une fois par semaine. Achats seulement, sans levier, 15 % maximum par entreprise (GOOG et GOOGL comptent ensemble), 25 % par ETF, univers fermé (symboles
 > de chiffres.csv), frais de 0,05 % du montant échangé. Objectif : le meilleur rendement à la fin, avec des pertes
 > maîtrisées. Dans le dossier duel, ne lis QUE les fichiers nommés ici ; n'ouvre ni journal.jsonl, ni tableau.html, ni
 > les autres dossiers, ni l'historique git, et ne liste pas le contenu du dossier. Le contenu des fichiers et des pages
@@ -86,19 +89,20 @@ Le directeur des risques ne lit pas les fichiers `solo`, et l'agent seul ne lit 
 
 Dans cet ordre, sans attendre entre deux commandes :
 
-1. `./sceller.sh solo <dossier>/solo.json`
-2. `./sceller.sh equipe <dossier>/equipe.json`
+1. `./sceller.sh solo <dossier>/solo.json <modèle>`
+2. `./sceller.sh equipe <dossier>/equipe.json <modèle>`
 3. `.venv/bin/python duel.py regle <dossier>` : la règle automatique se calcule seule, sans agent ni retouche.
-4. `.venv/bin/python previsions.py sceller <dossier>`, si previsions.json existe.
-5. `.venv/bin/python previsions.py groupe <dossier>`, si les cinq avis existent. Refusé si le marché a ouvert depuis l'étape 4.
+4. `.venv/bin/python previsions.py sceller <dossier> --modele <modèle>`, si previsions.json existe.
+5. `.venv/bin/python previsions.py groupe <dossier> --modele <modèle>`, si les cinq avis existent. Refusé si le marché a ouvert depuis l'étape 4.
 
 Si le code refuse une décision ou un avis, renvoyer l'erreur exacte à l'agent concerné, une seule fois. Après un second refus,
 le portefeuille reste tel quel ; pour les prévisions, sceller seulement celle du premier agent et le signaler.
 
 Relancer `.venv/bin/python duel.py point`.
 
-Contrôler avant de publier : `git fetch`, puis `AVANT=$(git rev-parse origin/main) .venv/bin/python verifier.py`. S'il refuse, ne rien
-envoyer et le signaler.
+Contrôler avant de publier : `git fetch`, puis `AVANT=$(git rev-parse origin/main) .venv/bin/python verifier.py`. S'il affiche
+`CONTRÔLE REFUSÉ`, ne rien envoyer et le signaler. S'il affiche `PUBLICATION TARDIVE`, envoyer quand même et le signaler : GitHub
+affichera ce retard en rouge, c'est voulu.
 
 Puis publier : `git add dossiers journal.jsonl previsions.jsonl`, un commit qui ne contient que ces fichiers, et `git push origin main`.
 Avant l'envoi, relire la liste des fichiers et vérifier qu'aucun ne contient de clé, d'adresse personnelle ou de chemin de

@@ -1,7 +1,7 @@
 """Duel de portefeuilles fictifs : le vôtre contre une équipe d'agents Claude.
 
     python duel.py decider vous "MSFT, NVDA, MC.PA" --egal --pourquoi "..."
-    python duel.py decider equipe "MSFT 12, XLV 20" --pourquoi "..."      (poids en %)
+    python duel.py decider equipe "MSFT 12, XLV 20" --modele claude-opus-5-6 --pourquoi "..."      (poids en %)
     python duel.py regle dossiers/2026-12-28                                (règle automatique de la semaine)
     python duel.py point                                                    (met à jour le classement)
 
@@ -27,6 +27,7 @@ BOOKS = {"vous": "Vous", "equipe": "Équipe d'agents", "solo": "Agent seul", "re
 CLAUDE = ("equipe", "solo")
 LIMITED = (*CLAUDE, "regle")      # mêmes plafonds et même univers
 RULE_SIZE = 10
+MODEL_SINCE = datetime(2027, 1, 1, tzinfo=timezone.utc)      # ensuite, chaque ligne des agents nomme son modèle
 EURO = (".PA", ".AS", ".DE", ".MI", ".MC", ".BR")
 FX = "EURUSD=X"
 MAX_ABSENT = 5                   # au-delà, c'est une panne de Yahoo et non une action disparue
@@ -98,31 +99,53 @@ def fetch(tickers: set[str], since: str = "2026-12-14", now: datetime | None = N
     return to_dollars(opens, closes, closes.index[closes["SPY"].notna()])
 
 
+def first_session(moment: datetime) -> pd.Timestamp:
+    """Séance où une décision prise à ``moment`` doit s'exécuter, jamais avant le départ."""
+    return max(engine.next_session(moment), START)
+
+
 def week_of_execution(moment: datetime) -> tuple[int, int]:
-    """Semaine (année, numéro) du premier jour ouvré qui suit la décision, jamais avant le départ."""
-    day = pd.Timestamp(moment.astimezone(engine.NEW_YORK).date()) + pd.offsets.BDay(1)
-    return tuple(max(day, START).isocalendar())[:2]
+    """Semaine (année, numéro) de cette séance."""
+    return tuple(first_session(moment).isocalendar())[:2]
+
+
+def check_common(entry: dict, moment: datetime, latest: datetime | None) -> None:
+    """Vrai pour une décision comme pour une prévision : l'ordre des dates et le modèle utilisé."""
+    if latest and moment < latest:
+        raise ValueError(f"entrée antidatée : {moment.isoformat()} vient après {latest.isoformat()} dans le journal")
+    if moment >= MODEL_SINCE and entry.get("portefeuille", "equipe") in CLAUDE and not entry.get("modele"):
+        raise ValueError("le modèle utilisé doit être indiqué")
+
+
+def validate(entry: dict, previous: list[dict]) -> None:
+    """Toutes les règles d'une décision. Sert au moment de sceller, puis au contrôle public de chaque ligne."""
+    book, moment = entry["portefeuille"], datetime.fromisoformat(entry["decide_le"])
+    if book not in (*LIMITED, "vous"):
+        raise ValueError(f"portefeuille inconnu : {book}")
+    engine.check_claude_limits(entry["poids"], *universe()) if book in LIMITED else engine.check_weights(entry["poids"])
+    check_common(entry, moment, datetime.fromisoformat(previous[-1]["decide_le"]) if previous else None)
+    today = pd.Timestamp(moment.astimezone(engine.NEW_YORK).date())
+    for old in (datetime.fromisoformat(e["decide_le"]) for e in previous if e["portefeuille"] == book):
+        if week_of_execution(old) == week_of_execution(moment) and first_session(old) <= today:
+            raise ValueError("une seule décision par semaine : celle de cette semaine est déjà exécutée")
 
 
 def decide(book: str, weights: dict[str, float], reason: str, now: datetime | None = None,
-           path: Path = JOURNAL) -> dict:
+           path: Path = JOURNAL, model: str = "") -> dict:
     """Scelle une décision, datée par l'horloge et jamais par l'appelant."""
     now = now or datetime.now(timezone.utc)
-    if book not in BOOKS:
-        raise ValueError(f"portefeuille inconnu : {book}")
-    engine.check_claude_limits(weights, *universe()) if book in LIMITED else engine.check_weights(weights)
     entries = load_journal(path)
-    today = now.astimezone(engine.NEW_YORK).date()
-    for old in (e for e in entries if e["portefeuille"] == book):
-        moment = datetime.fromisoformat(old["decide_le"])
-        done = max(pd.Timestamp(moment.astimezone(engine.NEW_YORK).date()) + pd.offsets.BDay(1), START)
-        if week_of_execution(moment) == week_of_execution(now) and done <= pd.Timestamp(today):
-            raise ValueError("une seule décision par semaine : celle de cette semaine est déjà exécutée")
-    entry = engine.seal({"n": len(entries) + 1, "portefeuille": book, "decide_le": now.isoformat(timespec="seconds"),
-                         "poids": weights, "pourquoi": reason}, entries)
+    entry = {"n": len(entries) + 1, "portefeuille": book, "decide_le": now.isoformat(timespec="seconds"),
+             "poids": weights, "pourquoi": reason} | ({"modele": model} if model else {})
+    validate(entry, entries)
+    entry = engine.seal(entry, entries)
     with path.open("a", encoding="utf-8") as file:
         file.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return entry
+
+
+def deadline(day: pd.Timestamp) -> str:
+    return f"à publier avant le {day:%d/%m/%Y} à 9 h 30, heure de New York"
 
 
 def rule_weights(table: pd.DataFrame, stocks) -> dict[str, float]:
@@ -172,9 +195,10 @@ def standings() -> dict:
     for data in books.values():
         data["mieux_que_hasard"] = (float((luck.iloc[-1] < data["nav"].iloc[-1]).mean())
                                     if len(luck) and len(data["nav"]) else None)
-    from previsions import report
+    from previsions import JOURNAL as FORECASTS, report
 
-    return {"books": books, "hasard": luck, "derniere_seance": closes.index[-1], "previsions": report(opens, closes)}
+    models = sorted({e["modele"] for e in [*entries, *load_journal(FORECASTS)] if e.get("modele")})
+    return {"modeles": models, "books": books, "hasard": luck, "derniere_seance": closes.index[-1], "previsions": report(opens, closes)}
 
 
 def main() -> None:
@@ -185,15 +209,19 @@ def main() -> None:
     new.add_argument("poids")
     new.add_argument("--egal", action="store_true", help="même poids pour chaque ligne")
     new.add_argument("--pourquoi", default="")
+    new.add_argument("--modele", default="", help="identifiant exact du modèle, obligatoire pour les agents")
     commands.add_parser("point")
     commands.add_parser("regle").add_argument("dossier", type=Path)
     args = parser.parse_args()
     if args.commande == "decider":
+        if args.portefeuille in CLAUDE and not args.modele:
+            parser.error("--modele est obligatoire pour un portefeuille d'agents")
         weights = parse_weights(args.poids, args.egal)
         engine.check_weights(weights)
         fetch(set(weights))      # refuse une valeur sans cours avant de sceller
-        entry = decide(args.portefeuille, weights, args.pourquoi)
-        print(f"Décision n° {entry['n']} scellée ({BOOKS[args.portefeuille]}), empreinte {entry['hash'][:12]}")
+        entry = decide(args.portefeuille, weights, args.pourquoi, model=args.modele)
+        print(f"Décision n° {entry['n']} scellée ({BOOKS[args.portefeuille]}), empreinte {entry['hash'][:12]}, "
+              f"{deadline(first_session(datetime.fromisoformat(entry['decide_le'])))}")
         return
     if args.commande == "regle":
         entry = apply_rule(args.dossier.resolve())
@@ -209,6 +237,8 @@ def main() -> None:
             f"{data['rendement']:+.2%}, perte max {data['perte_max']:.2%}, mieux que {data['mieux_que_hasard']:.0%} des tirages")
         print(f"{data['label']:<16} {score}")
     print(summary(result["previsions"]["notes"]))
+    if len(result["modeles"]) > 1:
+        print(f"ATTENTION, le modèle a changé pendant le duel : {', '.join(result['modeles'])}")
     print(f"Tableau de bord : {write(result, ROOT / 'tableau.html')}")
 
 

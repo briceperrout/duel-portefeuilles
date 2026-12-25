@@ -76,6 +76,12 @@ def test_claude_limits(weights):
     engine.check_claude_limits({"A": .15, "E": .25}, {"A"}, {"E"})
 
 
+def test_two_shares_of_one_company_have_one_cap():
+    with pytest.raises(ValueError, match="GOOGL : 16"):
+        engine.check_claude_limits({"GOOG": .08, "GOOGL": .08}, {"GOOG", "GOOGL"}, {})
+    engine.check_claude_limits({"GOOG": .05, "GOOGL": .1}, {"GOOG", "GOOGL"}, {})
+
+
 # --- hasard et mesures
 def test_random_portfolios_are_reproducible_and_centred():
     names = [f"N{i}" for i in range(20)]

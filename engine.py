@@ -19,6 +19,18 @@ CAPITAL = 100_000.0
 COST = 0.0005          # 0,05 % du montant échangé
 MAX_STOCK = 0.15
 MAX_ETF = 0.25
+SAME_COMPANY = {"GOOG": "GOOGL"}      # deux titres d'une même entreprise partagent un seul plafond
+CLOSED = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05"]
+SESSION = pd.offsets.CustomBusinessDay(holidays=CLOSED)      # calendrier officiel du NYSE
+
+
+def next_session(moment: datetime) -> pd.Timestamp:
+    """Première séance prévue après le jour (heure de New York) de ``moment``, jours fériés compris."""
+    return pd.Timestamp(moment.astimezone(NEW_YORK).date()) + SESSION
+
+
+def opening(day: pd.Timestamp) -> datetime:
+    return datetime(day.year, day.month, day.day, 9, 30, tzinfo=NEW_YORK)
 
 
 def execution_date(decided_at: datetime, sessions: pd.DatetimeIndex) -> pd.Timestamp | None:
@@ -43,7 +55,10 @@ def check_weights(weights: dict[str, float]) -> None:
 def check_claude_limits(weights: dict[str, float], stocks, etfs) -> None:
     """Limites propres aux portefeuilles de Claude : univers fermé et plafond par ligne."""
     check_weights(weights)
+    companies: dict[str, float] = {}
     for ticker, weight in weights.items():
+        company = SAME_COMPANY.get(ticker, ticker)
+        companies[company] = weight = companies.get(company, 0.0) + weight
         if ticker in stocks:
             cap = MAX_STOCK
         elif ticker in etfs:
@@ -51,7 +66,7 @@ def check_claude_limits(weights: dict[str, float], stocks, etfs) -> None:
         else:
             raise ValueError(f"{ticker} est hors de l'univers autorisé")
         if weight > cap + 1e-9:
-            raise ValueError(f"{ticker} : {weight:.1%} dépasse le plafond de {cap:.0%}")
+            raise ValueError(f"{company} : {weight:.1%} dépasse le plafond de {cap:.0%}")
 
 
 def simulate(orders: list[tuple[pd.Timestamp, dict[str, float]]], opens: pd.DataFrame, closes: pd.DataFrame,

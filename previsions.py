@@ -3,8 +3,8 @@
 Question posée chaque semaine pour les actions du S&P 100 (vingt tirées au sort la première semaine) : « quelle est la probabilité que
 cette action fasse mieux que le S&P 500 sur les vingt prochaines séances ? »
 
-    python previsions.py sceller dossiers/2026-12-28      (lit previsions.json dans le dossier)
-    python previsions.py groupe dossiers/2026-12-28       (moyenne de cinq avis : previsions.json, previsions-2.json...)
+    python previsions.py sceller dossiers/2027-01-04 --modele claude-opus-5-6      (lit previsions.json dans le dossier)
+    python previsions.py groupe dossiers/2027-01-04 --modele claude-opus-5-6       (moyenne de cinq avis : previsions.json, previsions-2.json...)
     python previsions.py notes
 
 Repères : pile ou face (50 % partout), « non » partout, et une règle mécanique, « la tendance continue ».
@@ -58,8 +58,36 @@ def trend_rule(table: pd.DataFrame, names: list[str]) -> dict[str, float]:
 
 
 def _start(moment: datetime, monday: pd.Timestamp) -> pd.Timestamp:
-    """Premier jour ouvré après la prévision, jamais avant le lundi du dossier."""
-    return max(pd.Timestamp(moment.astimezone(engine.NEW_YORK).date()) + pd.offsets.BDay(1), monday)
+    """Première séance après la prévision, jamais avant le lundi du dossier."""
+    return max(engine.next_session(moment), monday)
+
+
+def validate(entry: dict, previous: list[dict]) -> None:
+    """Toutes les règles d'une série. Sert au moment de sceller, puis au contrôle public de chaque ligne."""
+    moment, monday = datetime.fromisoformat(entry["fait_le"]), pd.Timestamp(entry["semaine"])
+    if duel.week_of_execution(moment) != tuple(monday.isocalendar())[:2]:
+        raise ValueError(f"le dossier {entry['semaine']} n'est pas celui de la semaine à venir")
+    duel.check_common(entry, moment, datetime.fromisoformat(previous[-1]["fait_le"]) if previous else None)
+    mine, group = [e for e in previous if e["semaine"] == entry["semaine"]], "avis" in entry
+    if any(("avis" in e) == group for e in mine):
+        raise ValueError(f"les {'avis' if group else 'prévisions'} du {entry['semaine']} sont déjà {'scellés' if group else 'scellées'}")
+    if group and not mine:
+        raise ValueError("sceller d'abord la prévision de l'agent seul")
+    if group and _start(moment, monday) != _start(datetime.fromisoformat(mine[0]["fait_le"]), monday):
+        raise ValueError("trop tard : le marché a ouvert depuis la prévision de l'agent seul")
+    opinions = entry["avis"] if group else [entry["probabilites"]]
+    names = set(mine[0]["probabilites"] if group else opinions[0])
+    missing = set(panel(monday)) - names
+    if not names <= set(panel(monday)) or len(missing) > duel.MAX_ABSENT or any(set(o) != names for o in opinions):
+        raise ValueError(f"actions manquantes ou en trop dans la série du {entry['semaine']}")
+    if not all(.01 <= p <= .99 for o in opinions for p in o.values()):
+        raise ValueError("chaque probabilité doit être comprise entre 1 et 99 %")
+    if group and (len(opinions) != OPINIONS or opinions[0] != mine[0]["probabilites"] or entry["moyenne"] != _mean(opinions)):
+        raise ValueError(f"la moyenne du {entry['semaine']} ne correspond pas aux cinq avis")
+
+
+def _mean(opinions: list[dict[str, float]]) -> dict[str, float]:
+    return {t: round(float(np.mean([o[t] for o in opinions])), 4) for t in sorted(opinions[0])}
 
 
 def _read(file: Path, expected: list[str]) -> tuple[dict[str, float], dict]:
@@ -73,47 +101,40 @@ def _read(file: Path, expected: list[str]) -> tuple[dict[str, float], dict]:
 
 
 def _append(entry: dict, entries: list[dict], path: Path) -> dict:
-    sealed = engine.seal({"n": len(entries) + 1} | entry, entries)
+    entry = {"n": len(entries) + 1} | {k: v for k, v in entry.items() if k != "modele" or v}
+    validate(entry, entries)
+    sealed = engine.seal(entry, entries)
     with path.open("a", encoding="utf-8") as file:
         file.write(json.dumps(sealed, ensure_ascii=False) + "\n")
     return sealed
 
 
-def seal(folder: Path, now: datetime | None = None, path: Path = JOURNAL) -> dict:
+def seal(folder: Path, now: datetime | None = None, path: Path = JOURNAL, model: str = "") -> dict:
     """Vérifie puis scelle les prévisions du dossier. Une seule série par semaine, sans retour en arrière."""
     now = now or datetime.now(timezone.utc)
     monday = pd.Timestamp(folder.name)
-    if duel.week_of_execution(now) != tuple(monday.isocalendar())[:2]:
-        raise ValueError(f"le dossier {folder.name} n'est pas celui de la semaine à venir")
     table = pd.read_csv(folder / "chiffres.csv", index_col="ticker")
     chances, reasons = _read(folder / "previsions.json", questions(monday, table))
     entries = duel.load_journal(path)
-    if any(e["semaine"] == folder.name for e in entries):
-        raise ValueError(f"les prévisions du {folder.name} sont déjà scellées")
     return _append({"semaine": folder.name, "fait_le": now.isoformat(timespec="seconds"), "probabilites": chances,
-                    "tendance": trend_rule(table, sorted(chances)), "pourquoi": reasons}, entries, path)
+                    "tendance": trend_rule(table, sorted(chances)), "pourquoi": reasons, "modele": model}, entries, path)
 
 
-def seal_group(folder: Path, now: datetime | None = None, path: Path = JOURNAL) -> dict:
+def seal_group(folder: Path, now: datetime | None = None, path: Path = JOURNAL, model: str = "") -> dict:
     """Scelle les cinq avis de la semaine et leur moyenne, à côté de la prévision de l'agent seul.
 
     Refusé si le marché a ouvert entre les deux : la moyenne profiterait d'une information que l'agent seul n'avait pas.
     """
-    now, monday = now or datetime.now(timezone.utc), pd.Timestamp(folder.name)
+    now = now or datetime.now(timezone.utc)
     entries = duel.load_journal(path)
     mine = [e for e in entries if e["semaine"] == folder.name]
-    if any("avis" in e for e in mine):
-        raise ValueError(f"les avis du {folder.name} sont déjà scellés")
     if not mine:
         raise ValueError("sceller d'abord la prévision de l'agent seul")
-    if _start(now, monday) != _start(datetime.fromisoformat(mine[0]["fait_le"]), monday):
-        raise ValueError("trop tard : le marché a ouvert depuis la prévision de l'agent seul")
     names = sorted(mine[0]["probabilites"])
     others = [_read(folder / f"previsions-{i}.json", names)[0] for i in range(2, OPINIONS + 1)]
     opinions = [mine[0]["probabilites"], *others]
-    mean = {t: round(float(np.mean([o[t] for o in opinions])), 4) for t in names}
-    return _append({"semaine": folder.name, "fait_le": now.isoformat(timespec="seconds"), "avis": opinions, "moyenne": mean,
-                    "specialites": ROLES if monday >= ROLES_SINCE else None}, entries, path)
+    return _append({"semaine": folder.name, "fait_le": now.isoformat(timespec="seconds"), "avis": opinions, "moyenne": _mean(opinions),
+                    "specialites": ROLES if pd.Timestamp(folder.name) >= ROLES_SINCE else None, "modele": model}, entries, path)
 
 
 def outcomes(entries: list[dict], opens: pd.DataFrame, closes: pd.DataFrame) -> pd.DataFrame:
@@ -239,15 +260,17 @@ def summary(notes: dict) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="commande", required=True)
-    commands.add_parser("sceller").add_argument("dossier", type=Path)
-    commands.add_parser("groupe").add_argument("dossier", type=Path)
+    for name in ("sceller", "groupe"):
+        command = commands.add_parser(name)
+        command.add_argument("dossier", type=Path)
+        command.add_argument("--modele", required=True, help="identifiant exact du modèle")
     commands.add_parser("notes")
     args = parser.parse_args()
     if args.commande == "sceller":
-        entry = seal(args.dossier.resolve())
+        entry = seal(args.dossier.resolve(), model=args.modele)
         print(f"Série n° {entry['n']} scellée ({len(entry['probabilites'])} prévisions), empreinte {entry['hash'][:12]}")
     elif args.commande == "groupe":
-        entry = seal_group(args.dossier.resolve())
+        entry = seal_group(args.dossier.resolve(), model=args.modele)
         print(f"Moyenne de {len(entry['avis'])} avis scellée, empreinte {entry['hash'][:12]}")
     else:
         print(summary(report(*duel.fetch(set(duel.universe()[0])))["notes"]))

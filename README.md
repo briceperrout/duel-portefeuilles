@@ -10,10 +10,11 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
   (heure de New York) où elle est scellée : personne ne décide en connaissant le prix.
 - **Pour tous** : pas de levier, pas de vente à découvert, frais de 0,05 % du montant échangé, dividendes compris.
   Les valeurs en euros sont converties en dollars. Les liquidités ne rapportent rien.
-- **Pour les agents et la règle automatique** : S&P 100 et 21 ETF seulement, 15 % maximum par action et 25 % par ETF. Le code refuse le reste.
+- **Pour les agents et la règle automatique** : S&P 100 et 21 ETF seulement, 15 % maximum par entreprise et 25 % par ETF. Le code refuse le reste.
 - **Journal** : `journal.jsonl` enchaîne les décisions par empreinte. En modifier une ancienne casse les suivantes.
   `verifier.py` compare en plus toutes les versions publiées : une ligne déjà en ligne ne peut plus changer sans que le contrôle
-  échoue. GitHub le relance à chaque envoi, avec les tests.
+  échoue. Chaque ligne y repasse toutes les règles (plafonds, ordre des dates, une décision par semaine), et une ligne nouvelle
+  doit arriver avant l'ouverture où elle s'applique. GitHub le relance à chaque envoi, avec les tests.
 
 ## Concurrents
 
@@ -71,9 +72,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt              
 .venv/bin/python duel.py decider vous "MSFT 40, MC.PA 35" --pourquoi "..."      # poids en %, le reste en liquidités
 .venv/bin/python semaine.py                                                     # dossier de la semaine et état des agents
 .venv/bin/python duel.py regle dossiers/2027-01-04                              # règle automatique de la semaine
-.venv/bin/python previsions.py sceller dossiers/2027-01-04                       # scelle les prévisions de la semaine
-.venv/bin/python previsions.py groupe dossiers/2027-01-04                        # scelle la moyenne des cinq avis
-./sceller.sh equipe dossiers/2027-01-04/equipe.json                             # scelle la décision d’un agent
+.venv/bin/python previsions.py sceller dossiers/2027-01-04 --modele claude-opus-5-6 # scelle les prévisions de la semaine
+.venv/bin/python previsions.py groupe dossiers/2027-01-04 --modele claude-opus-5-6 # scelle la moyenne des cinq avis
+./sceller.sh equipe dossiers/2027-01-04/equipe.json claude-opus-5-6             # scelle la décision d’un agent
 .venv/bin/python verifier.py                                                    # aucune ligne publiée n’a changé
 .venv/bin/python -m pytest                                                      # tests, sans réseau
 ```
@@ -85,7 +86,8 @@ Le déroulé de chaque semaine est dans [PROTOCOLE.md](PROTOCOLE.md).
 - Six mois et cinq portefeuilles : une victoire ne prouve pas une compétence. Comparer au hasard et au risque pris.
 - Les agents ne donnent pas deux fois la même réponse. Leurs rapports sont conservés dans `dossiers/`, pas leur hasard.
 - L'agent qui coordonne l'expérience connaît le portefeuille adverse, pas ceux qui décident.
-- Tous les agents utilisent le même modèle, Claude Opus 5.6 au départ du duel : leur accord ne prouve rien.
+- Tous les agents utilisent le même modèle, Claude Opus 5.6 au départ du duel : leur accord ne prouve rien. À partir de 2027,
+  chaque ligne nomme son modèle, tel que l'agent coordinateur le déclare.
 - Depuis le 4 janvier 2027, le dossier contient aussi les révisions de bénéfices et les corrélations mesurées. Les décisions de
   départ ont été prises sans elles.
 - Si une action détenue n'a plus de cours chez Yahoo, le classement s'arrête avec une erreur : il faudra la traiter à la main.

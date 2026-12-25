@@ -38,3 +38,14 @@ def test_twins_count_as_one_bet(change):
     mixed = dossier.portfolio_risk({"A": .5, "C": .5}, change)
     assert 1.7 < mixed["paris_differents"] <= 2.2 and sum(mixed["part_du_risque"].values()) == pytest.approx(1, abs=.01)
     assert dossier.portfolio_risk({}, change) == {}
+
+
+def test_table_measures_each_period(monkeypatch):
+    stocks, etfs = dossier.universe()
+    days = pd.bdate_range("2026-01-01", periods=250)
+    price = pd.DataFrame({t: np.arange(1.0, 251) for t in [*stocks, *etfs]}, index=days)
+    monkeypatch.setattr(dossier.yf, "download", lambda *_, **__: pd.concat({"Close": price}, axis=1))
+    monkeypatch.setattr(dossier, "info", lambda ticker: {"objectif_analystes": 300, "_prix": 250})
+    row = dossier.build()[0].loc["MSFT"]
+    assert [row[c] for c in ("perf_1sem", "perf_1m", "perf_3m", "perf_6m")] == [round(250 / (250 - n) - 1, 3) for n in (5, 21, 63, 126)]
+    assert row["cours"] == 250 and row["potentiel_analystes"] == .2 and row["ecart_plus_haut_1an"] == 0

@@ -162,3 +162,42 @@ def test_standings_keep_the_same_draws_without_one_stock(monkeypatch):
     prices["MMM"] = float("nan")
     after = duel.standings()["hasard"].iloc[-1]
     assert after.notna().all() and ((after - before).abs() < 1e-6).mean() > .85
+
+
+def test_only_finished_sessions_count(monkeypatch):
+    fake_yahoo(monkeypatch)
+    last = lambda hour, minute: str(duel.fetch({"MSFT"}, now=datetime(2026, 12, 29, hour, minute, tzinfo=engine.NEW_YORK))[1].index[-1].date())
+    assert (last(12, 0), last(16, 19), last(16, 20)) == ("2026-12-28", "2026-12-28", "2026-12-29")
+
+
+def test_the_duel_stops_on_its_last_day(monkeypatch):
+    days = pd.bdate_range("2026-12-28", "2027-07-09")
+    prices = pd.DataFrame(100.0, index=days, columns=[*duel.universe()[0], *duel.universe()[1], "MC.PA"])
+    prices.loc["2027-06-29":] = 900.0
+    monkeypatch.setattr(duel, "fetch", lambda needed, optional: (prices.copy(), prices.copy()))
+    result = duel.standings()
+    assert result["derniere_seance"] == duel.END and result["previsions"]["notes"]["definitif"]
+    assert all(b["nav"].index[-1] == duel.END and abs(b["rendement"]) < .001 for b in result["books"].values())
+    monkeypatch.setattr(duel, "fetch", lambda needed, optional: (prices[:"2027-06-25"], prices[:"2027-06-25"]))
+    assert not duel.standings()["previsions"]["notes"]["definitif"]
+
+
+def test_a_holiday_monday_leaves_time_to_change(tmp_path):
+    path = tmp_path / "j.jsonl"
+    duel.decide("vous", {"MSFT": .5}, "", utc("2027-01-16T15:00"), path)
+    duel.decide("vous", {"NVDA": .5}, "", utc("2027-01-18T15:00"), path)      # lundi férié : rien n'a encore été exécuté
+    with pytest.raises(ValueError, match="par semaine"):
+        duel.decide("vous", {"MSFT": .5}, "", utc("2027-01-19T15:00"), path)
+
+
+def test_good_friday_pushes_execution_to_the_next_week():
+    assert duel.first_session(utc("2027-03-25T15:00")) == pd.Timestamp("2027-03-29")
+    assert duel.week_of_execution(utc("2027-03-25T15:00")) == duel.week_of_execution(utc("2027-03-27T15:00"))
+
+
+def test_agents_must_name_their_model(tmp_path):
+    path = tmp_path / "j.jsonl"
+    with pytest.raises(ValueError, match="modèle"):
+        duel.decide("equipe", {"MSFT": .1}, "", utc("2027-01-02T15:00"), path)
+    assert duel.decide("equipe", {"MSFT": .1}, "", utc("2027-01-02T15:00"), path, "claude-x")["modele"] == "claude-x"
+    duel.decide("regle", {"MSFT": .1}, "", utc("2027-01-02T15:00"), path)

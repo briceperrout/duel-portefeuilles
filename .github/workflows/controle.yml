@@ -27,4 +27,5 @@ jobs:
         env:
           AVANT: ${{ github.event.before }}
       - name: Tests
+        if: success() || failure()
         run: python -m pytest -q
