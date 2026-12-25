@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 import engine
+from previsions import verdict
 
 COLORS = {"vous": "--s1", "equipe": "--s2", "solo": "--s3", "regle": "--s4", "sp500": "--ink2"}
 MONTHS = "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.".split()
@@ -114,16 +115,16 @@ def forecasts(data: dict | None) -> str:
         extra = "" if not team else (f'<tr><td>Moyenne de cinq agents</td><td>{number(team["erreur"])}</td><td>{pct(team["bon_sens"], False)}</td>'
                                      f'<td>{rank(team["classement"])}</td></tr>')
         gain = team and team["gain_90"]
+        final = notes.get("definitif")
         helps = "" if not team else " " + (
-            "Trop tôt pour dire si la moyenne aide." if gain is None else "La moyenne fait mieux que l’agent seul." if gain[0] > 0 else
+            "L’utilité de la moyenne se jugera aussi à la fin." if not final else "Trop peu de semaines pour dire si la moyenne aide." if gain is None else "La moyenne fait mieux que l’agent seul." if gain[0] > 0 else
             "La moyenne fait moins bien que l’agent seul." if gain[1] < 0 else "La moyenne ne fait pas nettement mieux que l’agent seul.") + (
             f' Bon sens quand les cinq sont proches : {pct(team["bon_sens_accord"], False)}, quand ils divergent : {pct(team["bon_sens_desaccord"], False)}.')
         rows = (f'<tr><td>Un seul agent</td><td>{number(notes["erreur"])}</td><td>{pct(notes["bon_sens"], False)}</td><td>{rank(notes["classement"])}</td></tr>{extra}'
                 f'<tr><td>« La tendance continue »</td><td>{number(notes["erreur_tendance"])}</td><td>{pct(notes["bon_sens_tendance"], False)}</td><td>{rank(notes["classement_tendance"])}</td></tr>'
+                f'<tr><td>« Non » partout</td><td>–</td><td>{pct(notes["bon_sens_non"], False)}</td><td>–</td></tr>'
                 f'<tr><td>Pile ou face</td><td>0,250</td><td>50,0 %</td><td>0,00</td></tr>')
-        sure = notes["gain_90"]
-        verdict = ("Trop peu de semaines pour conclure." if sure is None else "L’agent fait mieux que pile ou face." if sure[0] > 0 else
-                   "L’agent fait moins bien que pile ou face." if sure[1] < 0 else "L’écart avec pile ou face peut venir de la chance.")
+        lost = f', {notes["sans_cours"]} sans cours' if notes["sans_cours"] else ""
         bands = "".join(f'<tr><td>{c["tranche"]}</td><td>{c["nombre"]}</td><td>{pct(c["annonce"], False)}</td><td>{pct(c["reel"], False)}</td></tr>'
                         for c in notes["calibration"])
         lines = "".join(f'<tr><td>{r["role"].capitalize()}</td><td>{number(r["erreur"])}</td><td>{pct(r["bon_sens"], False)}</td><td>{rank(r["classement"])}</td></tr>'
@@ -132,8 +133,8 @@ def forecasts(data: dict | None) -> str:
             f'<h3>Quelle spécialité prévoit le mieux ?</h3><div class="scroll"><table><tr><th>Spécialité</th><th>Erreur</th><th>Bon sens</th><th>Classement</th></tr>'
             f'{lines}</table></div><p class="meta">{notes["roles"][0]["nombre"]} prévisions par spécialité. Avec cinq candidates, la première place peut venir de la chance.</p>')
         body = (f'<div class="scroll"><table><tr><th>Qui prévoit</th><th>Erreur (0 = parfait)</th><th>Bon sens</th><th>Classement</th></tr>{rows}</table></div>'
-                f'<p class="meta">Bon sens : part des avis du bon côté de 50 %. Classement : 1 si les actions les mieux notées font toujours mieux, 0 pour le hasard.</p>'
-                f'<p class="meta">{notes["terminees"]} prévisions terminées sur {notes["semaines"]} semaines, {notes["en_cours"]} en cours. {verdict}{helps}</p>'
+                f'<p class="meta">Bon sens : part des avis du bon côté de 50 %. Classement : 1 si les actions les mieux notées font toujours mieux, 0 pour le hasard ; c’est le critère principal.</p>'
+                f'<p class="meta">{notes["terminees"]} prévisions terminées sur {notes["semaines"]} semaines, {notes["en_cours"]} en cours{lost}. {html.escape(verdict(notes))}{helps}</p>'
                 f'<h3>Quand il annonce un pourcentage, a-t-il raison ?</h3><div class="scroll"><table><tr><th>Annoncé</th><th>Prévisions</th>'
                 f'<th>Moyenne annoncée</th><th>Réussite réelle</th></tr>{bands}</table></div>{roles}')
     else:
@@ -149,8 +150,8 @@ def forecasts(data: dict | None) -> str:
     heads = "<th>Un seul agent</th>" + ("<th>Moyenne des cinq</th><th>Avis extrêmes</th>" if group else "")
     items = "".join(f'<tr><td>{html.escape(t)}</td><td>{pct(p, False)}</td>{opinions(t)}<td class="text">{html.escape(last["pourquoi"].get(t, ""))}</td></tr>'
                     for t, p in sorted(last["probabilites"].items(), key=lambda i: -i[1]))
-    return (f'<section style="margin-top:16px"><h2>Prévisions notées</h2><p class="meta">Chaque semaine, des agents estiment pour vingt actions tirées '
-            f'au sort la probabilité de battre le S&amp;P 500 sur vingt séances.</p>{body}<details><summary>Dernière série, semaine du {day(last["semaine"])}'
+    return (f'<section style="margin-top:16px"><h2>Prévisions notées</h2><p class="meta">Chaque semaine, des agents estiment pour les actions du S&amp;P 100 '
+            f'(vingt tirées au sort la première semaine) la probabilité de battre le S&amp;P 500 sur vingt séances.</p>{body}<details><summary>Dernière série, semaine du {day(last["semaine"])}'
             f'</summary><div class="scroll"><table><tr><th>Action</th>{heads}<th class="text">Raison</th></tr>{items}</table></div></details></section>')
 
 

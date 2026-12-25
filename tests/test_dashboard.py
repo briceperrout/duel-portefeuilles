@@ -44,8 +44,10 @@ def test_forecast_section():
     assert "20 prévisions en cours" in page and "56,0 %" in page and "<i>raison" not in page
     notes = {"terminees": 200, "en_cours": 80, "semaines": 10, "erreur": .246, "erreur_tendance": .251, "gain": .004, "gain_90": (-.001, .009),
              "bon_sens": .53, "bon_sens_tendance": .49, "part_reussie": .49, "classement": .04, "classement_tendance": None,
+             "classement_90": (-.01, .09), "bon_sens_non": .512, "sans_cours": 0,
              "calibration": [{"tranche": "55 à 60 %", "nombre": 40, "annonce": .57, "reel": .55}]}
-    assert "peut venir de la chance" in dashboard.render(fake(60) | {"previsions": {"notes": notes, "derniere": last}})
+    page = dashboard.render(fake(60) | {"previsions": {"notes": notes, "derniere": last}})
+    assert "peut venir de la chance" in page and "Provisoire" in page and "51,2 %" in page
     assert "Prévisions notées" not in dashboard.render(fake(1) | {"previsions": {"notes": waiting["notes"], "derniere": None}})
 
 
@@ -56,10 +58,13 @@ def test_group_row_and_opinions():
             "bon_sens_accord": .55, "bon_sens_desaccord": None}
     notes = {"terminees": 200, "en_cours": 0, "semaines": 10, "erreur": .246, "erreur_tendance": .251, "gain_90": None, "bon_sens": .53,
              "bon_sens_tendance": .49, "classement": None, "classement_tendance": None, "groupe": team, "calibration": [],
+             "classement_90": None, "bon_sens_non": .512, "sans_cours": 3, "definitif": True,
              "roles": [{"role": "valorisation", "nombre": 180, "erreur": .243, "bon_sens": .55, "classement": .07}]}
     page = dashboard.render(fake(1) | {"previsions": {"notes": notes, "derniere": last, "groupe": group}})
     assert "<td>Valorisation</td><td>0,243</td>" in page and "peut venir de la chance" in page
     assert "Moyenne de cinq agents" in page and "La moyenne fait mieux que l’agent seul" in page
-    assert "51,2 %" in page and "46 % à 56 %" in page
+    assert "51,2 %" in page and "46 % à 56 %" in page and "3 sans cours" in page
+    waiting = dashboard.render(fake(1) | {"previsions": {"notes": notes | {"definitif": False}, "derniere": last, "groupe": group}})
+    assert "La moyenne fait mieux" not in waiting and "se jugera aussi à la fin" in waiting
     old = dashboard.render(fake(1) | {"previsions": {"notes": notes, "derniere": last, "groupe": group | {"semaine": "2026-12-21"}}})
     assert "Avis extrêmes" not in old

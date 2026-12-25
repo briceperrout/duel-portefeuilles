@@ -12,6 +12,8 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
   Les valeurs en euros sont converties en dollars. Les liquidités ne rapportent rien.
 - **Pour les agents et la règle automatique** : S&P 100 et 21 ETF seulement, 15 % maximum par action et 25 % par ETF. Le code refuse le reste.
 - **Journal** : `journal.jsonl` enchaîne les décisions par empreinte. En modifier une ancienne casse les suivantes.
+  `verifier.py` compare en plus toutes les versions publiées : une ligne déjà en ligne ne peut plus changer sans que le contrôle
+  échoue. GitHub le relance à chaque envoi, avec les tests.
 
 ## Concurrents
 
@@ -22,26 +24,40 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
 | Agent seul | Lit les mêmes rapports et décide sans débat : l'écart avec l'équipe mesure l'utilité du débat |
 | Règle automatique | Les dix actions du S&P 100 qui ont le plus monté en six mois, à parts égales, sans IA. Recalculée chaque semaine ; rien ne bouge si la liste est la même. L'écart avec les agents mesure ce que leur analyse ajoute à la simple tendance |
 | S&P 500 | ETF SPY acheté au départ et conservé |
-| Hasard | 500 portefeuilles de huit actions du S&P 100 tirées au sort et conservées |
+| Hasard | 500 portefeuilles de huit actions du S&P 100 tirées au sort et conservées. Les tirages sont fixés au départ |
 
 ## Prévisions notées
 
 Un classement final ne dit pas si les agents prévoient bien : la chance y pèse trop. Chaque semaine, un agent estime donc,
-pour vingt actions du S&P 100 tirées au sort, la probabilité de battre le S&P 500 sur les vingt séances suivantes. Les
+pour les actions du S&P 100, la probabilité de battre le S&P 500 sur les vingt séances suivantes. Les
 probabilités sont scellées dans `previsions.jsonl` avant l'ouverture, puis notées sans intervention.
 
 - **Erreur** : score de Brier, moyenne de (probabilité − résultat)². 0 est parfait, 0,25 correspond à « 50 % partout ».
 - **Bon sens** : part des avis du bon côté de 50 %.
-- **Classement** : corrélation de rang entre probabilités et écarts réels.
-- **Repères** : pile ou face, et une règle mécanique « la tendance continue » (55 % si l'action a battu l'indice sur six mois).
+- **Classement** : corrélation de rang entre probabilités et écarts réels, chaque semaine. C'est le critère principal.
+- **Repères** : pile ou face, « non » partout (un peu plus d'une action sur deux fait moins bien que l'indice), et une règle mécanique « la tendance continue » (55 % si l'action a battu l'indice sur six mois).
 - **Moyenne de cinq agents** : cinq agents répondent séparément à la même question ; le premier sert aussi d'« agent seul ». La
   première semaine, ce sont cinq généralistes, dont les avis étaient presque identiques (corrélation d'environ 0,9). Depuis le
   4 janvier 2027, quatre d'entre eux ont une spécialité (tendance, valorisation, révisions des analystes, actualité et risque)
   et ne lisent que les fichiers qui s'y rapportent.
 - **Désaccord** : écart-type des cinq avis. On regarde si les erreurs sont plus fréquentes quand les avis divergent.
-- **Marge d'erreur** : intervalle à 90 % par blocs de quatre semaines, car les fenêtres se chevauchent.
+- **Marge d'erreur** : intervalle à 90 %, test de Student sur des blocs d'au moins quatre semaines, car les fenêtres se
+  chevauchent. Il faut au moins douze semaines notées.
+- **Verdict** : un seul, le 28 juin 2027. Le relire chaque semaine multiplierait les fausses alertes ; d'ici là il est marqué provisoire.
 
-Vingt-deux séries sont prévues, soit 440 prévisions. Elles ne valent pas 440 essais indépendants. Ces prévisions sont à
+La première série porte sur vingt actions tirées au sort, les suivantes sur les cent actions (GOOG et GOOGL comptent pour une).
+Ce changement, le critère principal et le test ont été fixés en décembre 2026, avant tout résultat.
+
+Ce que ce test peut voir, d'après 1 500 simulations par cas sur cinq ans de cours réels, avec 22 séries :
+
+| Talent réel de l'agent (corrélation de rang) | Détecté avec 20 actions | Détecté avec 100 actions |
+|---|---|---|
+| Aucun (0) : fausse alerte | 6 % | 6 % |
+| Petit (0,05) | 17 à 21 % | 26 à 40 % |
+| Net (0,10) | 36 à 48 % | 56 à 85 % |
+
+Les fourchettes vont d'avis qui persistent d'une semaine à l'autre (à gauche) à des avis renouvelés (à droite). Ne rien
+détecter ne prouvera donc pas l'absence de talent. Ces prévisions sont à
 côté du duel : elles ne changent ni les portefeuilles ni leurs règles.
 
 ## Utilisation
@@ -58,6 +74,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt              
 .venv/bin/python previsions.py sceller dossiers/2027-01-04                       # scelle les prévisions de la semaine
 .venv/bin/python previsions.py groupe dossiers/2027-01-04                        # scelle la moyenne des cinq avis
 ./sceller.sh equipe dossiers/2027-01-04/equipe.json                             # scelle la décision d’un agent
+.venv/bin/python verifier.py                                                    # aucune ligne publiée n’a changé
 .venv/bin/python -m pytest                                                      # tests, sans réseau
 ```
 
@@ -71,4 +88,5 @@ Le déroulé de chaque semaine est dans [PROTOCOLE.md](PROTOCOLE.md).
 - Tous les agents utilisent le même modèle, Claude Opus 5.6 au départ du duel : leur accord ne prouve rien.
 - Depuis le 4 janvier 2027, le dossier contient aussi les révisions de bénéfices et les corrélations mesurées. Les décisions de
   départ ont été prises sans elles.
+- Si une action détenue n'a plus de cours chez Yahoo, le classement s'arrête avec une erreur : il faudra la traiter à la main.
 - Les cours viennent de Yahoo ; l'ouverture est supposée accessible au prix affiché.

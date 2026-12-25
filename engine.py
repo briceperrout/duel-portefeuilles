@@ -90,7 +90,11 @@ def simulate(orders: list[tuple[pd.Timestamp, dict[str, float]]], opens: pd.Data
 def random_navs(names: list[str], start: pd.Timestamp, opens: pd.DataFrame, closes: pd.DataFrame,
                 draws: int = 500, size: int = 8, seed: int = 2026, capital: float = CAPITAL,
                 cost: float = COST) -> pd.DataFrame:
-    """Portefeuilles tirés au hasard, à parts égales, gardés sans y toucher : une colonne par tirage."""
+    """Portefeuilles tirés au hasard, à parts égales, gardés sans y toucher : une colonne par tirage.
+
+    ``names`` est la liste complète du départ : une action sans cours ne change que les tirages qui la contiennent,
+    répartis alors sur leurs autres actions.
+    """
     rng = random.Random(seed)
     names = sorted(names)
     growth = closes.loc[start:, names].div(opens.loc[start, names])

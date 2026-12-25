@@ -86,6 +86,16 @@ def test_random_portfolios_are_reproducible_and_centred():
     assert first.iloc[-1].mean() == pytest.approx(109_500, rel=.005)
 
 
+def test_a_missing_stock_leaves_the_other_draws_alone():
+    names = [f"N{i}" for i in range(20)]
+    opens = pd.DataFrame(100.0, index=DAYS, columns=names)
+    closes = pd.DataFrame({n: 100.0 + i for i, n in enumerate(names)}, index=DAYS)
+    full = engine.random_navs(names, DAYS[1], opens, closes, draws=200)
+    hole = engine.random_navs(names, DAYS[1], opens.assign(N3=float("nan")), closes.assign(N3=float("nan")), draws=200)
+    same = (full.iloc[-1] - hole.iloc[-1]).abs() < 1e-6
+    assert hole.notna().all().all() and .4 < same.mean() < .8      # 12 tirages sur 20 ne contiennent pas N3
+
+
 def test_drawdown_counts_from_the_starting_capital():
     result = engine.metrics(pd.Series([90_000.0, 95_000.0]))
     assert result["perte_max"] == pytest.approx(-.10)

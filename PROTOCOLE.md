@@ -11,6 +11,9 @@ non : il ne leur transmet rien d'autre que ce qui est écrit ici, et ne retouche
 - `DÉJÀ FAIT` : vérifier dans `journal.jsonl` et `previsions.jsonl` que les décisions et prévisions du dossier sont scellées, puis passer à l'étape 5.
 - `TERMINÉ` : ne lancer aucun agent, passer à l'étape 5.
 
+Un message `SANS COURS` signale une action que Yahoo ne donne plus et que personne ne détient : continuer, et le dire à
+l'étape 5. Une erreur `aucun cours pour` ou `panne probable` arrête tout : relancer une fois, puis ne rien sceller et l'expliquer.
+
 ## 2. Trois analystes, en parallèle
 
 Consignes communes à tous les agents, à recopier dans chaque demande :
@@ -60,7 +63,9 @@ En parallèle, une fois les trois rapports écrits, sans web (tout le monde déc
 > s'écartent rarement de plus de dix points de cette base. Écarte-toi quand un fait du dossier le justifie, pas pour paraître
 > décidé ; ne mets pas non plus 50 partout. Les événements datés (résultats, Fed) augmentent l'incertitude plus qu'ils ne
 > donnent un sens. Forme exacte : {"probabilites": {"AAPL": 47}, "pourquoi": {"AAPL": "une phrase"}}, en pourcentage, entre
-> 1 et 99, avec toutes les actions de panel.json et aucune autre.
+> 1 et 99, avec toutes les actions de panel.json et aucune autre. Donne un avis propre à chaque action, sans formule
+> automatique : on regarde surtout si celles que tu notes le plus haut font ensuite mieux que celles que tu notes le plus bas.
+> « pourquoi » : seulement pour les dix probabilités les plus hautes et les dix plus basses.
 
 Puis **le directeur des risques** : lit 1 à 5, chiffres.csv et etat-equipe.json, écrit equipe.json et equipe.md. Il tranche
 chaque désaccord au lieu de couper la poire en deux.
@@ -92,12 +97,15 @@ le portefeuille reste tel quel ; pour les prévisions, sceller seulement celle d
 
 Relancer `.venv/bin/python duel.py point`.
 
+Contrôler avant de publier : `git fetch`, puis `AVANT=$(git rev-parse origin/main) .venv/bin/python verifier.py`. S'il refuse, ne rien
+envoyer et le signaler.
+
 Puis publier : `git add dossiers journal.jsonl previsions.jsonl`, un commit qui ne contient que ces fichiers, et `git push origin main`.
 Avant l'envoi, relire la liste des fichiers et vérifier qu'aucun ne contient de clé, d'adresse personnelle ou de chemin de
 l'ordinateur. Jamais d'envoi forcé : si GitHub refuse, laisser le commit en local et le signaler.
 
 ## 5. Rendre compte
 
-En français, court : notes des prévisions (nombre terminé, comparaison avec pile ou face, chance possible ou non), classement (rendement, perte maximale, part du hasard battue), ce qui a fait bouger chaque
+En français, court : notes des prévisions (nombre terminé, classement, verdict tel que le programme l'affiche, sans en tirer plus), classement (rendement, perte maximale, part du hasard battue), ce qui a fait bouger chaque
 portefeuille, changements décidés et pourquoi, ce qui a échoué. Rappeler qu'un écart de quelques semaines ne prouve rien.
 Aucun conseil sur le portefeuille de l'utilisateur, qui garde ses propres choix.

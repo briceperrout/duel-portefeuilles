@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -28,6 +29,7 @@ LIMITED = (*CLAUDE, "regle")      # mêmes plafonds et même univers
 RULE_SIZE = 10
 EURO = (".PA", ".AS", ".DE", ".MI", ".MC", ".BR")
 FX = "EURUSD=X"
+MAX_ABSENT = 5                   # au-delà, c'est une panne de Yahoo et non une action disparue
 
 
 def universe() -> tuple[dict, dict]:
@@ -72,18 +74,27 @@ def to_dollars(opens: pd.DataFrame, closes: pd.DataFrame, sessions: pd.DatetimeI
     return opens.loc[sessions], closes.loc[sessions].ffill()
 
 
-def fetch(tickers: set[str], since: str = "2026-12-14", now: datetime | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Ouvertures et clôtures en dollars, dividendes compris, séances terminées seulement."""
+def fetch(tickers: set[str], since: str = "2026-12-14", now: datetime | None = None,
+          optional: set[str] = frozenset()) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Ouvertures et clôtures en dollars, dividendes compris, séances terminées seulement.
+
+    ``tickers`` : indispensables, erreur s'il en manque un. ``optional`` : une absente est signalée et laissée vide.
+    """
     import yfinance as yf
 
-    raw = yf.download(sorted({*tickers, "SPY", FX}), start=since, auto_adjust=True, progress=False, timeout=20)
+    needed = {*tickers, "SPY"} | ({FX} if any(t.endswith(EURO) for t in tickers) else set())
+    raw = yf.download(sorted({*needed, *optional, FX}), start=since, auto_adjust=True, progress=False, timeout=20)
     now = (now or datetime.now(timezone.utc)).astimezone(engine.NEW_YORK)
     today = pd.Timestamp(now.date())
     raw = raw[raw.index <= (today if (now.hour, now.minute) >= (16, 20) else today - timedelta(days=1))]
     opens, closes = raw["Open"].copy(), raw["Close"].copy()
-    absent = [t for t in tickers if closes[t].isna().all()]
+    absent = {t for t in {*needed, *optional} if closes[t].isna().all()}
+    if absent & needed:
+        raise ValueError(f"aucun cours pour {', '.join(sorted(absent & needed))}")
+    if len(absent) > MAX_ABSENT:
+        raise ValueError(f"{len(absent)} actions sans cours : panne probable de Yahoo, réessayer plus tard")
     if absent:
-        raise ValueError(f"aucun cours pour {', '.join(sorted(absent))}")
+        print(f"SANS COURS, ignorées car personne ne les détient : {', '.join(sorted(absent))}", file=sys.stderr)
     return to_dollars(opens, closes, closes.index[closes["SPY"].notna()])
 
 
@@ -146,7 +157,7 @@ def orders_of(book: str, entries: list[dict], sessions: pd.DatetimeIndex) -> lis
 def standings() -> dict:
     """Tout ce que montre le tableau de bord."""
     entries, (stocks, _) = load_journal(), universe()
-    opens, closes = fetch({t for e in entries for t in e["poids"]} | set(stocks))
+    opens, closes = fetch({t for e in entries for t in e["poids"]}, optional=set(stocks))
     opens, closes = opens[opens.index <= END], closes[closes.index <= END]
     books = {}
     for book, label in BOOKS.items():
@@ -157,8 +168,7 @@ def standings() -> dict:
         mine = [e for e in entries if e["portefeuille"] == book]
         books[book] = {"label": label, "nav": nav, "trades": trades, "poids": weights,
                        "vise": mine[-1]["poids"] if mine else {}, "decisions": mine, **engine.metrics(nav)}
-    names = [t for t in stocks if START in closes.index and opens.loc[START, t] > 0 and closes.loc[START:, t].notna().all()]
-    luck = engine.random_navs(names, START, opens, closes) if names else pd.DataFrame()
+    luck = engine.random_navs(list(stocks), START, opens, closes) if START in closes.index else pd.DataFrame()
     for data in books.values():
         data["mieux_que_hasard"] = (float((luck.iloc[-1] < data["nav"].iloc[-1]).mean())
                                     if len(luck) and len(data["nav"]) else None)

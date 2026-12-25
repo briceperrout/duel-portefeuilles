@@ -60,7 +60,8 @@ def main() -> None:
         return
     write_states(result, folder, dossier.save(folder))
     if monday <= previsions.LAST_WEEK:
-        (folder / "panel.json").write_text(json.dumps(previsions.panel(monday)), encoding="utf-8")
+        table = pd.read_csv(folder / "chiffres.csv", index_col="ticker")
+        (folder / "panel.json").write_text(json.dumps(previsions.questions(monday, table)), encoding="utf-8")
     print("DOSSIER :", folder)
 
 

@@ -110,3 +110,55 @@ def test_rule_moves_only_when_the_list_changes(tmp_path):
 def test_rule_refuses_the_wrong_week(tmp_path):
     with pytest.raises(ValueError, match="semaine à venir"):
         duel.apply_rule(rule_folder(tmp_path, "2026-12-28", TEN), utc("2027-01-02T10:00"), tmp_path / "j.jsonl")
+
+
+def fake_yahoo(monkeypatch, *absent):
+    import yfinance
+
+    days = pd.bdate_range("2026-12-14", periods=12)
+
+    def download(tickers, **_):
+        frame = pd.DataFrame(100.0, index=days, columns=pd.MultiIndex.from_product([["Open", "Close"], tickers]))
+        frame.loc[:, [(kind, t) for kind in ("Open", "Close") for t in absent if t in tickers]] = float("nan")
+        return frame
+
+    monkeypatch.setattr(yfinance, "download", download)
+
+
+def test_a_stock_nobody_holds_may_vanish(monkeypatch, capsys):
+    fake_yahoo(monkeypatch, "MMM")
+    opens, closes = duel.fetch({"MSFT"}, optional={"MMM", "KO"}, now=utc("2027-01-02T15:00"))
+    assert closes["MMM"].isna().all() and closes["KO"].notna().all() and "MMM" in capsys.readouterr().err
+
+
+def test_a_held_stock_may_not_vanish(monkeypatch):
+    fake_yahoo(monkeypatch, "MMM")
+    with pytest.raises(ValueError, match="aucun cours pour MMM"):
+        duel.fetch({"MMM"}, optional={"MMM", "KO"}, now=utc("2027-01-02T15:00"))
+
+
+def test_the_index_and_the_euro_are_always_needed(monkeypatch):
+    fake_yahoo(monkeypatch, "SPY")
+    with pytest.raises(ValueError, match="aucun cours pour SPY"):
+        duel.fetch({"MSFT"}, now=utc("2027-01-02T15:00"))
+    fake_yahoo(monkeypatch, duel.FX)
+    duel.fetch({"MSFT"}, now=utc("2027-01-02T15:00"))
+    with pytest.raises(ValueError, match="EURUSD"):
+        duel.fetch({"MC.PA"}, now=utc("2027-01-02T15:00"))
+
+
+def test_many_missing_stocks_mean_an_outage(monkeypatch):
+    gone = sorted(duel.universe()[0])[:6]
+    fake_yahoo(monkeypatch, *gone)
+    with pytest.raises(ValueError, match="panne"):
+        duel.fetch({"SPY"}, optional=set(gone) | {"KO"}, now=utc("2027-01-02T15:00"))
+
+
+def test_standings_keep_the_same_draws_without_one_stock(monkeypatch):
+    names, days = sorted({*duel.universe()[0], *duel.universe()[1], duel.FX, "MC.PA"}), pd.bdate_range("2026-12-28", periods=3)
+    prices = pd.DataFrame({t: [100.0, 100 + i % 7, 100 + i % 11] for i, t in enumerate(names)}, index=days)
+    monkeypatch.setattr(duel, "fetch", lambda needed, optional: (prices.copy(), prices.copy()))
+    before = duel.standings()["hasard"].iloc[-1]
+    prices["MMM"] = float("nan")
+    after = duel.standings()["hasard"].iloc[-1]
+    assert after.notna().all() and ((after - before).abs() < 1e-6).mean() > .85

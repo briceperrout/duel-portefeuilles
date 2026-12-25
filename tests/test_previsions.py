@@ -20,7 +20,7 @@ def folder(tmp_path):
     place = tmp_path / "2026-12-28"
     place.mkdir()
     names = pv.panel(MONDAY)
-    pd.DataFrame({"perf_6m": [.2] * 10 + [-.2] * 10 + [0]}, index=pd.Index([*names, "SPY"], name="ticker")).to_csv(place / "chiffres.csv")
+    pd.DataFrame({"cours": 100.0, "perf_6m": [.2] * 10 + [-.2] * 10 + [0]}, index=pd.Index([*names, "SPY"], name="ticker")).to_csv(place / "chiffres.csv")
     (place / "previsions.json").write_text(json.dumps({"probabilites": {t: 60 for t in names}}))
     return place
 
@@ -69,12 +69,12 @@ def test_outcome_runs_from_next_open_to_twentieth_close():
 def test_unfinished_forecasts_are_not_scored():
     days = pd.bdate_range("2026-12-28", periods=19)
     flat = pd.DataFrame({"A": 1.0, "SPY": 1.0}, index=days)
-    assert pv.score(pv.outcomes([entry(A=.6)], flat, flat)) == {"terminees": 0, "en_cours": 1, "semaines": 0}
+    assert pv.score(pv.outcomes([entry(A=.6)], flat, flat)) == {"terminees": 0, "en_cours": 1, "sans_cours": 0, "semaines": 0}
     assert pv.score(pv.outcomes([], flat, flat))["en_cours"] == 0
 
 
 def rows(p, reussi, weeks=1):
-    return pd.DataFrame({"semaine": np.repeat(range(weeks), len(p) // weeks), "ticker": "A", "p": p, "tendance": .55, "moyenne": np.nan, "desaccord": np.nan, "ecart": 0, "reussi": reussi})
+    return pd.DataFrame({"semaine": np.repeat(range(weeks), len(p) // weeks), "ticker": "A", "p": p, "tendance": .55, "moyenne": np.nan, "desaccord": np.nan, "ecart": 0, "reussi": reussi, "fini": True})
 
 
 def test_scores_by_hand():
@@ -93,6 +93,36 @@ def test_coin_flip_and_real_skill_are_told_apart():
     skilled, coin = pv.score(rows(truth, result, 22)), pv.score(rows(np.full(440, .5), result, 22))
     assert skilled["gain_90"][0] > 0
     assert coin["gain"] == 0 and coin["bon_sens"] is None
+
+
+def test_everything_is_forecast_from_the_second_week():
+    names = pv.panel(pv.ALL_SINCE)
+    assert len(names) == 100 and "GOOG" not in names
+    table = pd.DataFrame({"cours": 1.0}, index=names)
+    table.loc["MMM"] = np.nan
+    assert pv.questions(pv.ALL_SINCE, table) == [t for t in names if t != "MMM"]
+    assert "KO" not in pv.questions(pv.ALL_SINCE, table.drop(index="KO"))
+
+
+def test_a_vanished_stock_is_not_pending_forever():
+    days = pd.bdate_range("2026-12-28", periods=20)
+    prices = pd.DataFrame({"A": 1.0, "B": np.nan, "SPY": 1.0}, index=days)
+    notes = pv.score(pv.outcomes([entry(A=.6, B=.6)], prices, prices))
+    assert (notes["terminees"], notes["en_cours"], notes["sans_cours"]) == (1, 0, 1)
+
+
+def test_interval_compares_blocks_not_weeks():
+    assert pv._interval(pd.Series(np.arange(11.0))) is None
+    low, high = pv._interval(pd.Series([1.0] * 4 + [2.0] * 4 + [3.0] * 4))
+    assert (low + high) / 2 == pytest.approx(2) and high - 2 == pytest.approx(2.920 / 3 ** .5)
+    assert pv._interval(pd.Series(np.arange(22.0))) and pv._interval(pd.Series(np.arange(24.0)))      # cinq et six blocs
+
+
+def test_verdict_waits_for_the_end():
+    assert "Trop tôt" in pv.verdict({"classement_90": None})
+    notes = {"classement_90": (.01, .09)}
+    assert pv.verdict(notes).startswith("Provisoire") and pv.verdict(notes | {"definitif": True}).startswith("Verdict final")
+    assert "chance" in pv.verdict({"classement_90": (-.01, .09)}) and "moins bien" in pv.verdict({"classement_90": (-.09, -.01)})
 
 
 def test_ranking_rewards_order_not_boldness():
