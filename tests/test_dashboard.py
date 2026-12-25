@@ -9,7 +9,7 @@ def fake(days=60, reason="Texte <b>brut</b>"):
     rng = np.random.default_rng(1)
     index = pd.bdate_range("2026-12-28", periods=days)
     books = {}
-    for n, (key, label) in enumerate({"vous": "Vous", "equipe": "Équipe d'agents", "solo": "Agent seul", "sp500": "S&P 500"}.items()):
+    for n, (key, label) in enumerate({"vous": "Vous", "equipe": "Équipe d'agents", "solo": "Agent seul", "regle": "Règle automatique", "sp500": "S&P 500"}.items()):
         nav = pd.Series(100_000 * np.cumprod(1 + rng.normal(.0006, .008 + n / 1000, days)), index=index) if days else pd.Series(dtype=float)
         decision = {"n": n + 1, "portefeuille": key, "decide_le": "2026-12-25T10:00:00+00:00", "poids": {"AAPL": .15, "XLV": .25}, "pourquoi": reason, "hash": "a" * 64}
         books[key] = {"label": label, "nav": nav, "trades": [], "poids": {}, "vise": {"AAPL": .15, "XLV": .25},
@@ -26,7 +26,7 @@ def test_before_the_start():
 def test_after_one_session_and_many():
     for days in (1, 60):
         page = dashboard.render(fake(days))
-        assert page.count("<polyline") == 4 and "nan" not in page.lower()
+        assert page.count("<polyline") == 5 and "nan" not in page.lower()
 
 
 def test_reason_is_escaped():

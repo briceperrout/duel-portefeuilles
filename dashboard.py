@@ -10,12 +10,12 @@ import pandas as pd
 
 import engine
 
-COLORS = {"vous": "--s1", "equipe": "--s2", "solo": "--s3", "sp500": "--ink2"}
+COLORS = {"vous": "--s1", "equipe": "--s2", "solo": "--s3", "regle": "--s4", "sp500": "--ink2"}
 MONTHS = "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.".split()
 
 STYLE = """
-:root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--s1:#257de0;--s2:#f47230;--s3:#00b894}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
+:root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main{max-width:1000px;margin:auto;padding:28px 16px 48px}h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 12px}
 .sub{color:var(--ink2);margin:4px 0 20px}section{background:var(--card);border-radius:10px;padding:18px;margin-bottom:16px}
@@ -25,7 +25,7 @@ th{color:var(--ink2);font-weight:500;font-size:13px}th:first-child,td:first-chil
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--ink2);font-size:13px;margin-bottom:8px}
 .band{height:10px;background:var(--ink2);opacity:.18}.plot{position:relative}svg{display:block;width:100%;height:auto;overflow:visible}
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:13px;display:none;white-space:nowrap}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.cols section{margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}.cols section{margin:0}
 .why{border-top:1px solid var(--grid);padding:12px 0}.why p{margin:4px 0;white-space:pre-line}.meta{color:var(--ink2);font-size:13px}
 @media(max-width:600px){.plot{overflow-x:auto}.plot svg{width:640px}}
 details{margin-top:12px}h3{font-size:15px;margin:16px 0 8px}.text{text-align:left;white-space:normal;min-width:260px}summary{cursor:pointer;color:var(--ink2)}
@@ -152,7 +152,7 @@ def render(result: dict, note: str = "") -> str:
     else:
         data, plot = {}, '<p class="sub">Le duel commence à l’ouverture du 28 décembre 2026. La courbe apparaîtra après la première clôture.</p>'
     cards = ""
-    for k in ("vous", "equipe", "solo"):
+    for k in ("vous", "equipe", "solo", "regle"):
         weights = books[k]["poids"] or books[k]["vise"]
         cash = 1 - sum(weights.values())
         body = "".join(f"<tr><td>{html.escape(t)}</td><td>{pct(w, False)}</td></tr>" for t, w in sorted(weights.items(), key=lambda i: -i[1]))

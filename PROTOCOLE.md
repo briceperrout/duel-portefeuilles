@@ -64,6 +64,7 @@ Le directeur des risques ne lit pas les fichiers `solo`, et l'agent seul ne lit 
 ## 4. Sceller
 
 `./sceller.sh solo <dossier>/solo.json` puis `./sceller.sh equipe <dossier>/equipe.json`. Puis
+`.venv/bin/python duel.py regle <dossier>` : la règle automatique se calcule seule, sans agent ni retouche. Puis
 `.venv/bin/python previsions.py sceller <dossier>` si previsions.json existe. Si le code refuse une décision,
 renvoyer l'erreur exacte à l'agent concerné, une seule fois ; après un second refus, le portefeuille reste tel quel.
 Relancer `.venv/bin/python duel.py point`.

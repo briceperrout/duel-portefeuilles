@@ -77,3 +77,36 @@ def test_universe_is_consistent():
     stocks, etfs = duel.universe()
     assert len(stocks) >= 100 and not set(stocks) & set(etfs)
     assert engine.MAX_STOCK == .15
+
+
+def rule_folder(tmp_path, week, best):
+    folder = tmp_path / week
+    folder.mkdir()
+    names = sorted(duel.universe()[0])
+    table = pd.DataFrame({"perf_6m": [.5 if t in best else 0. for t in names]}, index=pd.Index(names, name="ticker"))
+    table.loc["XLE"] = .9
+    table.to_csv(folder / "chiffres.csv")
+    return folder
+
+
+TEN = ["AMGN", "AVGO", "COP", "DIS", "GD", "GOOGL", "LLY", "MA", "TMO", "V"]
+
+
+def test_rule_takes_the_ten_best_stocks(tmp_path):
+    folder, path = rule_folder(tmp_path, "2026-12-28", [*TEN, "GOOG"]), tmp_path / "j.jsonl"
+    entry = duel.apply_rule(folder, utc("2026-12-26T10:00"), path)
+    assert entry["poids"] == dict.fromkeys(TEN, .1)      # ni ETF, ni GOOG en double
+    assert "AMGN +50 %" in entry["pourquoi"]
+
+
+def test_rule_moves_only_when_the_list_changes(tmp_path):
+    path = tmp_path / "j.jsonl"
+    duel.apply_rule(rule_folder(tmp_path, "2026-12-28", TEN), utc("2026-12-26T10:00"), path)
+    assert duel.apply_rule(rule_folder(tmp_path, "2027-01-04", TEN), utc("2027-01-02T10:00"), path) is None
+    entry = duel.apply_rule(rule_folder(tmp_path, "2027-01-11", [*TEN[1:], "WMT"]), utc("2027-01-09T10:00"), path)
+    assert "WMT" in entry["poids"] and "AMGN" not in entry["poids"] and len(entry["poids"]) == 10
+
+
+def test_rule_refuses_the_wrong_week(tmp_path):
+    with pytest.raises(ValueError, match="semaine à venir"):
+        duel.apply_rule(rule_folder(tmp_path, "2026-12-28", TEN), utc("2027-01-02T10:00"), tmp_path / "j.jsonl")

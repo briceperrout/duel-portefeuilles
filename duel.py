@@ -2,6 +2,7 @@
 
     python duel.py decider vous "MSFT, NVDA, MC.PA" --egal --pourquoi "..."
     python duel.py decider equipe "MSFT 12, XLV 20" --pourquoi "..."      (poids en %)
+    python duel.py regle dossiers/2026-12-28                                (règle automatique de la semaine)
     python duel.py point                                                    (met à jour le classement)
 
 Aucun ordre réel n'est passé.
@@ -21,8 +22,10 @@ import engine
 ROOT = Path(__file__).parent
 JOURNAL = ROOT / "journal.jsonl"
 START, END = pd.Timestamp("2026-12-28"), pd.Timestamp("2027-06-28")
-BOOKS = {"vous": "Vous", "equipe": "Équipe d'agents", "solo": "Agent seul", "sp500": "S&P 500"}
+BOOKS = {"vous": "Vous", "equipe": "Équipe d'agents", "solo": "Agent seul", "regle": "Règle automatique", "sp500": "S&P 500"}
 CLAUDE = ("equipe", "solo")
+LIMITED = (*CLAUDE, "regle")      # mêmes plafonds et même univers
+RULE_SIZE = 10
 EURO = (".PA", ".AS", ".DE", ".MI", ".MC", ".BR")
 FX = "EURUSD=X"
 
@@ -96,7 +99,7 @@ def decide(book: str, weights: dict[str, float], reason: str, now: datetime | No
     now = now or datetime.now(timezone.utc)
     if book not in BOOKS:
         raise ValueError(f"portefeuille inconnu : {book}")
-    engine.check_claude_limits(weights, *universe()) if book in CLAUDE else engine.check_weights(weights)
+    engine.check_claude_limits(weights, *universe()) if book in LIMITED else engine.check_weights(weights)
     entries = load_journal(path)
     today = now.astimezone(engine.NEW_YORK).date()
     for old in (e for e in entries if e["portefeuille"] == book):
@@ -109,6 +112,28 @@ def decide(book: str, weights: dict[str, float], reason: str, now: datetime | No
     with path.open("a", encoding="utf-8") as file:
         file.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return entry
+
+
+def rule_weights(table: pd.DataFrame, stocks) -> dict[str, float]:
+    """Les dix actions qui ont le plus monté en six mois, à parts égales. Aucun jugement, aucun réglage."""
+    past = table["perf_6m"].reindex(sorted(set(stocks) - {"GOOG"})).dropna()      # GOOG et GOOGL : même société
+    best = past.sort_values(ascending=False, kind="stable").index[:RULE_SIZE]
+    return {t: 1 / RULE_SIZE for t in best}
+
+
+def apply_rule(folder: Path, now: datetime | None = None, path: Path = JOURNAL) -> dict | None:
+    """Scelle le portefeuille de la règle pour la semaine du dossier, ou rien si la liste n'a pas changé."""
+    now = now or datetime.now(timezone.utc)
+    if week_of_execution(now) != tuple(pd.Timestamp(folder.name).isocalendar())[:2]:
+        raise ValueError(f"le dossier {folder.name} n'est pas celui de la semaine à venir")
+    table = pd.read_csv(folder / "chiffres.csv", index_col="ticker")
+    weights = rule_weights(table, universe()[0])
+    last = next((e["poids"] for e in reversed(load_journal(path)) if e["portefeuille"] == "regle"), {})
+    if set(last) == set(weights):
+        return None
+    reason = "Les dix plus fortes hausses du S&P 100 sur six mois : " + ", ".join(
+        f"{t} {table.at[t, 'perf_6m']:+.0%}".replace("%", " %") for t in weights) + "."
+    return decide("regle", weights, reason, now, path)
 
 
 def orders_of(book: str, entries: list[dict], sessions: pd.DatetimeIndex) -> list[tuple[pd.Timestamp, dict]]:
@@ -151,6 +176,7 @@ def main() -> None:
     new.add_argument("--egal", action="store_true", help="même poids pour chaque ligne")
     new.add_argument("--pourquoi", default="")
     commands.add_parser("point")
+    commands.add_parser("regle").add_argument("dossier", type=Path)
     args = parser.parse_args()
     if args.commande == "decider":
         weights = parse_weights(args.poids, args.egal)
@@ -158,6 +184,11 @@ def main() -> None:
         fetch(set(weights))      # refuse une valeur sans cours avant de sceller
         entry = decide(args.portefeuille, weights, args.pourquoi)
         print(f"Décision n° {entry['n']} scellée ({BOOKS[args.portefeuille]}), empreinte {entry['hash'][:12]}")
+        return
+    if args.commande == "regle":
+        entry = apply_rule(args.dossier.resolve())
+        print("Règle : liste inchangée, rien à sceller" if entry is None else
+              f"Décision n° {entry['n']} scellée (Règle automatique) : {', '.join(entry['poids'])}")
         return
     from dashboard import write
     from previsions import summary

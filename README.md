@@ -10,7 +10,7 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
   (heure de New York) où elle est scellée : personne ne décide en connaissant le prix.
 - **Pour tous** : pas de levier, pas de vente à découvert, frais de 0,05 % du montant échangé, dividendes compris.
   Les valeurs en euros sont converties en dollars. Les liquidités ne rapportent rien.
-- **Pour les agents** : S&P 100 et 21 ETF seulement, 15 % maximum par action et 25 % par ETF. Le code refuse le reste.
+- **Pour les agents et la règle automatique** : S&P 100 et 21 ETF seulement, 15 % maximum par action et 25 % par ETF. Le code refuse le reste.
 - **Journal** : `journal.jsonl` enchaîne les décisions par empreinte. En modifier une ancienne casse les suivantes.
 
 ## Concurrents
@@ -20,6 +20,7 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
 | Vous | L'adversaire |
 | Équipe d'agents | Trois analystes, un haussier, un baissier, puis un directeur des risques qui décide |
 | Agent seul | Lit les mêmes rapports et décide sans débat : l'écart avec l'équipe mesure l'utilité du débat |
+| Règle automatique | Les dix actions du S&P 100 qui ont le plus monté en six mois, à parts égales, sans IA. Recalculée chaque semaine ; rien ne bouge si la liste est la même. L'écart avec les agents mesure ce que leur analyse ajoute à la simple tendance |
 | S&P 500 | ETF SPY acheté au départ et conservé |
 | Hasard | 500 portefeuilles de huit actions du S&P 100 tirées au sort et conservées |
 
@@ -48,6 +49,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt              
 .venv/bin/python duel.py point                                                  # classement et tableau.html
 .venv/bin/python duel.py decider vous "MSFT 40, MC.PA 35" --pourquoi "..."      # poids en %, le reste en liquidités
 .venv/bin/python semaine.py                                                     # dossier de la semaine et état des agents
+.venv/bin/python duel.py regle dossiers/2027-01-04                              # règle automatique de la semaine
 .venv/bin/python previsions.py sceller dossiers/2027-01-04                       # scelle les prévisions de la semaine
 ./sceller.sh equipe dossiers/2027-01-04/equipe.json                             # scelle la décision d’un agent
 .venv/bin/python -m pytest                                                      # tests, sans réseau
@@ -57,7 +59,7 @@ Le déroulé de chaque semaine est dans [PROTOCOLE.md](PROTOCOLE.md).
 
 ## Limites
 
-- Six mois et quatre portefeuilles : une victoire ne prouve pas une compétence. Comparer au hasard et au risque pris.
+- Six mois et cinq portefeuilles : une victoire ne prouve pas une compétence. Comparer au hasard et au risque pris.
 - Les agents ne donnent pas deux fois la même réponse. Leurs rapports sont conservés dans `dossiers/`, pas leur hasard.
 - L'agent qui coordonne l'expérience connaît le portefeuille adverse, pas ceux qui décident.
 - Les cours viennent de Yahoo ; l'ouverture est supposée accessible au prix affiché.
