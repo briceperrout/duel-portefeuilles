@@ -54,7 +54,11 @@ Le directeur des risques ne lit pas les fichiers `solo`, et l'agent seul ne lit 
 
 `./sceller.sh solo <dossier>/solo.json` puis `./sceller.sh equipe <dossier>/equipe.json`. Si le code refuse une décision,
 renvoyer l'erreur exacte à l'agent concerné, une seule fois ; après un second refus, le portefeuille reste tel quel.
-Relancer `.venv/bin/python duel.py point`, puis enregistrer dans le dépôt local, sans publier.
+Relancer `.venv/bin/python duel.py point`.
+
+Puis publier : `git add dossiers journal.jsonl`, un commit qui ne contient que ces fichiers, et `git push origin main`.
+Avant l'envoi, relire la liste des fichiers et vérifier qu'aucun ne contient de clé, d'adresse personnelle ou de chemin de
+l'ordinateur. Jamais d'envoi forcé : si GitHub refuse, laisser le commit en local et le signaler.
 
 ## 5. Rendre compte
 
