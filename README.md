@@ -29,6 +29,7 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
 .venv/bin/python duel.py point                                                  # classement et tableau.html
 .venv/bin/python duel.py decider vous "MSFT 40, MC.PA 35" --pourquoi "..."      # poids en %, le reste en liquidités
 .venv/bin/python dossier.py 2027-01-04                                          # dossier chiffré de la semaine
+./sceller.sh equipe dossiers/2027-01-04/equipe.json                               # scelle la décision d’un agent
 .venv/bin/python -m pytest                                                      # tests, sans réseau
 ```
 
