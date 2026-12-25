@@ -68,3 +68,11 @@ def test_group_row_and_opinions():
     assert "La moyenne fait mieux" not in waiting and "se jugera aussi à la fin" in waiting
     old = dashboard.render(fake(1) | {"previsions": {"notes": notes, "derniere": last, "groupe": group | {"semaine": "2026-12-21"}}})
     assert "Avis extrêmes" not in old
+
+
+def test_a_kept_week_and_the_leader_are_shown():
+    result = fake(5)
+    keep = {"n": 9, "portefeuille": "solo", "decide_le": "2027-01-02T15:00:00+00:00", "garder": True, "pourquoi": "rien", "hash": "b" * 64}
+    result["books"]["solo"]["decisions"].append(keep)
+    page = dashboard.render(result | {"gagnant": "En tête, provisoire : Vous."})
+    assert "Rien ne change." in page and "En tête, provisoire : Vous." in page

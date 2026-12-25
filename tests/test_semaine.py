@@ -32,7 +32,9 @@ def test_states_reveal_only_their_own_book(tmp_path):
 def week(monkeypatch, tmp_path):
     (tmp_path / "universe.json").write_text((semaine.duel.ROOT / "universe.json").read_text())
     monkeypatch.setattr(semaine.duel, "ROOT", tmp_path)
-    monkeypatch.setattr(semaine.duel, "standings", lambda: fake(5) | {"previsions": {"notes": {"terminees": 0, "en_cours": 0}, "derniere": None}})
+    monkeypatch.setattr(semaine.duel, "standings", lambda: fake(5) | {"previsions": {"notes": {"terminees": 0, "en_cours": 0}, "derniere": None}, "gagnant": ""})
+    monkeypatch.setattr(semaine.duel, "JOURNAL", tmp_path / "journal.jsonl")
+    monkeypatch.setattr(semaine.previsions, "JOURNAL", tmp_path / "previsions.jsonl")
 
     def save(folder):
         folder.mkdir(parents=True)
@@ -53,3 +55,29 @@ def test_week_asks_only_about_quoted_stocks(week):
 def test_no_new_week_after_the_end(week, capsys):
     semaine.main(datetime(2027, 6, 26, 15, tzinfo=timezone.utc))
     assert "TERMINÉ" in capsys.readouterr().out and not (week / "dossiers").exists()
+
+
+def test_an_interrupted_week_is_resumed_not_redone(week, capsys):
+    now, folder = datetime(2027, 1, 2, 15, tzinfo=timezone.utc), week / "dossiers/2027-01-04"
+    run = lambda: (semaine.main(now), capsys.readouterr().out.splitlines()[-1])[1]
+    assert run().startswith("DOSSIER")
+    for name in ("equipe", "solo"):
+        (folder / f"{name}.json").write_text("{}")
+    assert run().endswith("manque : solo, equipe, regle, previsions, groupe")
+    journal = semaine.duel.JOURNAL
+    for book in ("solo", "equipe", "regle"):
+        semaine.duel.decide(book, {"MSFT": .1}, "", now, journal, "m")
+    assert run().endswith("manque : previsions, groupe")
+    entries = [semaine.engine.seal({"semaine": "2027-01-04"}, [])]
+    entries.append(semaine.engine.seal({"semaine": "2027-01-04", "avis": []}, entries))
+    semaine.previsions.JOURNAL.write_text("".join(json.dumps(e) + "\n" for e in entries))
+    assert run().startswith("DÉJÀ FAIT")
+    semaine.main(datetime(2027, 1, 9, 15, tzinfo=timezone.utc))
+    assert "2027-01-11" in capsys.readouterr().out.splitlines()[-1]
+
+
+def test_an_agent_keeps_the_reason_behind_its_lines():
+    book = fake(5)["books"]["equipe"]
+    keep = {"n": 9, "portefeuille": "equipe", "decide_le": "2027-01-02T15:00:00+00:00", "garder": True, "pourquoi": "rien"}
+    told = semaine.state(book | {"decisions": [*book["decisions"], keep]}, pd.DataFrame({"AAPL": [.01, -.01], "XLV": [.02, 0]}))
+    assert told["derniere_decision"]["pourquoi"] == book["decisions"][0]["pourquoi"] and told["garde_depuis"]["pourquoi"] == "rien"

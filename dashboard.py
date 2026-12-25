@@ -184,7 +184,7 @@ def render(result: dict, note: str = "") -> str:
         cards += f'<section><h2>{key(k)}</h2><table>{body or "<tr><td>Pas encore de décision</td><td></td></tr>"}</table></section>'
     log = "".join(f'<div class="why"><div class="meta">N° {e["n"]} · {html.escape(books[e["portefeuille"]]["label"])} · scellée le '
                   f'{datetime.fromisoformat(e["decide_le"]).astimezone().strftime("%d/%m/%Y à %H:%M")} · empreinte {e["hash"][:12]}</div>'
-                  f'<p>{html.escape(e["pourquoi"] or "Sans commentaire")}</p></div>'
+                  f'<p>{"<b>Rien ne change.</b> " if "garder" in e else ""}{html.escape(e["pourquoi"] or "Sans commentaire")}</p></div>'
                   for e in sorted((e for b in books.values() for e in b["decisions"]), key=lambda e: -e["n"]))
     safe = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     return (f'<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -192,7 +192,8 @@ def render(result: dict, note: str = "") -> str:
             f'<p class="sub">{html.escape(note) or f"Argent fictif, {money(engine.CAPITAL)} chacun, du 28 décembre 2026 au 28 juin 2027. Dernière séance : {day(result["derniere_seance"])}."}</p>'
             f'<section><h2>Classement</h2><div class="scroll"><table><tr><th>Portefeuille</th><th>Valeur</th><th>Rendement</th><th>Perte max.</th>'
             f'<th>Volatilité</th><th>Sharpe</th><th>Bat le hasard</th></tr>{rows}</table></div><p class="meta">« Bat le hasard » : part des 500 portefeuilles '
-            f'de huit actions tirées au sort qui font moins bien. Volatilité et Sharpe après 20 séances.</p></section>'
+            f'de huit actions tirées au sort qui font moins bien. Volatilité et Sharpe après 20 séances.</p>'
+            f'<p>{html.escape(result.get("gagnant", ""))}</p></section>'
             f'<section><h2>Valeur des portefeuilles</h2>{plot}</section><div class="cols">{cards}</div>'
             f'{forecasts(result.get("previsions"))}<section style="margin-top:16px"><h2>Décisions scellées</h2>{log}</section>'
             f'<p class="meta">Jeu éducatif. Rien ici n’est un conseil en investissement.</p></main>'

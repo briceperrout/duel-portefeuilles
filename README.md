@@ -25,10 +25,15 @@ n'est passé et rien ici n'est un conseil en investissement.
 - **Pour tous** : pas de levier, pas de vente à découvert, frais de 0,05 % du montant échangé, dividendes compris.
   Les valeurs en euros sont converties en dollars. Les liquidités ne rapportent rien.
 - **Pour les agents et la règle automatique** : S&P 100 et 21 ETF seulement, 15 % maximum par entreprise et 25 % par ETF. Le code refuse le reste.
+- **Gagnant** : le meilleur rendement entre vous, l'équipe et l'agent seul, à la clôture du 28 juin 2027. Le ratio de Sharpe (rendement
+  divisé par la volatilité, liquidités à 0 %) est donné à côté : s'il désigne un autre portefeuille, l'avance tient en partie au
+  risque pris. Le S&P 500 et la règle automatique sont des repères ; si l'un d'eux fait mieux que le gagnant, c'est dit aussi. Règle
+  écrite avant l'ouverture du 28 décembre 2026.
 - **Journal** : `journal.jsonl` enchaîne les décisions par empreinte. En modifier une ancienne casse les suivantes.
-  `verifier.py` compare en plus toutes les versions publiées : une ligne déjà en ligne ne peut plus changer sans que le contrôle
-  échoue. Chaque ligne y repasse toutes les règles (plafonds, ordre des dates, une décision par semaine), et une ligne nouvelle
-  doit arriver avant l'ouverture où elle s'applique. GitHub le relance à chaque envoi, avec les tests.
+  `verifier.py` compare en plus toutes les versions publiées : une ligne ou un rapport de `dossiers/` déjà en ligne ne peut plus
+  changer sans que le contrôle échoue. « Ne rien changer » est scellé aussi. Chaque ligne repasse toutes les règles (plafonds, ordre
+  des dates, une décision par semaine), et une ligne nouvelle doit arriver avant l'ouverture où elle s'applique. GitHub relance ce
+  contrôle à chaque envoi, avec les tests.
 
 ## Concurrents
 
@@ -88,8 +93,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt              
 .venv/bin/python duel.py regle dossiers/2027-01-04                              # règle automatique de la semaine
 .venv/bin/python previsions.py sceller dossiers/2027-01-04 --modele claude-opus-5-6 # scelle les prévisions de la semaine
 .venv/bin/python previsions.py groupe dossiers/2027-01-04 --modele claude-opus-5-6 # scelle la moyenne des cinq avis
-./sceller.sh equipe dossiers/2027-01-04/equipe.json claude-opus-5-6             # scelle la décision d’un agent
-.venv/bin/python verifier.py                                                    # aucune ligne publiée n’a changé
+./sceller.sh equipe dossiers/2027-01-04/equipe.json claude-opus-5-6             # scelle la décision d’un agent, « garder » compris
+.venv/bin/python verifier.py                                                    # aucune ligne ni aucun rapport publié n’a changé
 .venv/bin/python -m pytest                                                      # tests, sans réseau
 ```
 
@@ -98,6 +103,11 @@ Le déroulé de chaque semaine est dans [PROTOCOLE.md](PROTOCOLE.md).
 ## Limites
 
 - Six mois et cinq portefeuilles : une victoire ne prouve pas une compétence. Comparer au hasard et au risque pris.
+- Les risques pris ne sont pas les mêmes. Sur les six mois avant le départ, le portefeuille « Vous » aurait eu une volatilité de 25 %,
+  contre 14 % pour l'équipe, et amplifié les mouvements du S&P 500 (bêta de 1,1 contre 0,6). Une hausse de 10 % de l'indice lui
+  donnerait donc environ 5 points d'avance sans meilleur choix, et une baisse autant de retard.
+- L'équipe et l'agent seul partent avec des portefeuilles très proches (corrélation de 0,95 sur ces six mois, écart typique d'environ
+  3 points par semestre). Le duel ne dira sans doute pas si le débat est utile.
 - Les agents se trompent parfois sur les faits. Au départ, un rapport donnait NVIDIA sans PDG permanent alors que Jensen Huang avait
   été rétabli le 23 novembre 2026, et l'équipe a cité cette « direction incertaine » pour écarter l'action. La décision est restée
   scellée ; un vérificateur de faits a été ajouté à partir du 2 janvier 2027. Avant de l'adopter, des erreurs ont

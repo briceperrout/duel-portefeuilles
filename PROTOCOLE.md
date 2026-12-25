@@ -8,11 +8,18 @@ non : il ne leur transmet rien d'autre que ce qui est écrit ici, et ne retouche
 `.venv/bin/python semaine.py` met à jour le tableau de bord, puis affiche une de ces lignes :
 
 - `DOSSIER : <chemin>` : continuer avec ce dossier.
-- `DÉJÀ FAIT` : vérifier dans `journal.jsonl` et `previsions.jsonl` que les décisions et prévisions du dossier sont scellées, puis passer à l'étape 5.
+- `À SCELLER : <chemin> | manque : ...` : une exécution s'est arrêtée en route. Ne relancer aucun agent dont le fichier existe ; reprendre
+  à l'étape 4 pour ce qui manque seulement.
+- `DÉJÀ FAIT` : tout est scellé. Ne lancer aucun agent. Si `git status -sb` montre un fichier de la semaine ou un commit pas encore
+  envoyé, reprendre à « Contrôler avant de publier » ; sinon, passer à l'étape 5.
 - `TERMINÉ` : ne lancer aucun agent, passer à l'étape 5.
 
 Un message `SANS COURS` signale une action que Yahoo ne donne plus et que personne ne détient : continuer, et le dire à
-l'étape 5. Une erreur `aucun cours pour` ou `panne probable` arrête tout : relancer une fois, puis ne rien sceller et l'expliquer.
+l'étape 5.
+
+Le passage du dimanche est un rattrapage : si tout est fait et publié, répondre en une phrase, sans refaire le compte rendu.
+
+Une erreur `aucun cours pour` ou `panne probable` arrête tout : relancer une fois, puis ne rien sceller et l'expliquer.
 
 ## 2. Trois analystes, en parallèle
 
@@ -114,13 +121,13 @@ Le directeur des risques ne lit pas les fichiers `solo`, et l'agent seul ne lit 
 Dans cet ordre, sans attendre entre deux commandes :
 
 1. `./sceller.sh solo <dossier>/solo.json <modèle>`
-2. `./sceller.sh equipe <dossier>/equipe.json <modèle>`
+2. `./sceller.sh equipe <dossier>/equipe.json <modèle>` : « garder » est scellé aussi, pour qu'un choix ne ressemble pas à un oubli.
 3. `.venv/bin/python duel.py regle <dossier>` : la règle automatique se calcule seule, sans agent ni retouche.
 4. `.venv/bin/python previsions.py sceller <dossier> --modele <modèle>`, si previsions.json existe.
 5. `.venv/bin/python previsions.py groupe <dossier> --modele <modèle>`, si les cinq avis existent. Refusé si le marché a ouvert depuis l'étape 4.
 
 Si le code refuse une décision ou un avis, renvoyer l'erreur exacte à l'agent concerné, une seule fois. Après un second refus,
-le portefeuille reste tel quel ; pour les prévisions, sceller seulement celle du premier agent et le signaler.
+sceller `.venv/bin/python duel.py garder <solo|equipe> --modele <modèle> --pourquoi "Décision refusée deux fois par le code : <erreur>"` ; pour les prévisions, sceller seulement celle du premier agent et le signaler. Une fois publié, un fichier de `dossiers/` ne se corrige plus : GitHub le refuserait.
 
 Relancer `.venv/bin/python duel.py point`.
 
@@ -134,6 +141,6 @@ l'ordinateur. Jamais d'envoi forcé : si GitHub refuse, laisser le commit en loc
 
 ## 5. Rendre compte
 
-En français, court : notes des prévisions (nombre terminé, classement, verdict tel que le programme l'affiche, sans en tirer plus), classement (rendement, perte maximale, part du hasard battue), ce qui a fait bouger chaque
+En français, court : notes des prévisions (nombre terminé, classement, verdict tel que le programme l'affiche, sans en tirer plus), classement (rendement, perte maximale, part du hasard battue, ligne « En tête » ou « Gagnant » telle quelle), ce qui a fait bouger chaque
 portefeuille, changements décidés et pourquoi, corrections du vérificateur de faits, ce qui a échoué. Rappeler qu'un écart de quelques semaines ne prouve rien.
 Aucun conseil sur le portefeuille de l'utilisateur, qui garde ses propres choix.

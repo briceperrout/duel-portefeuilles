@@ -22,7 +22,7 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Aucune décision ni prévision publiée n'a changé
+      - name: Rien de ce qui est publié n'a changé
         run: python verifier.py
         env:
           AVANT: ${{ github.event.before }}

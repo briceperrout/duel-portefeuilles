@@ -102,7 +102,10 @@ def test_rule_takes_the_ten_best_stocks(tmp_path):
 def test_rule_moves_only_when_the_list_changes(tmp_path):
     path = tmp_path / "j.jsonl"
     duel.apply_rule(rule_folder(tmp_path, "2026-12-28", TEN), utc("2026-12-26T10:00"), path)
-    assert duel.apply_rule(rule_folder(tmp_path, "2027-01-04", TEN), utc("2027-01-02T10:00"), path) is None
+    same = rule_folder(tmp_path, "2027-01-04", TEN)
+    kept = duel.apply_rule(same, utc("2027-01-02T10:00"), path)
+    assert kept["garder"] and "poids" not in kept
+    assert duel.apply_rule(same, utc("2027-01-03T10:00"), path) is None      # rattrapage : pas de doublon
     entry = duel.apply_rule(rule_folder(tmp_path, "2027-01-11", [*TEN[1:], "WMT"]), utc("2027-01-09T10:00"), path)
     assert "WMT" in entry["poids"] and "AMGN" not in entry["poids"] and len(entry["poids"]) == 10
 
@@ -201,3 +204,42 @@ def test_agents_must_name_their_model(tmp_path):
         duel.decide("equipe", {"MSFT": .1}, "", utc("2027-01-02T15:00"), path)
     assert duel.decide("equipe", {"MSFT": .1}, "", utc("2027-01-02T15:00"), path, "claude-x")["modele"] == "claude-x"
     duel.decide("regle", {"MSFT": .1}, "", utc("2027-01-02T15:00"), path)
+
+
+def test_keeping_is_sealed_but_never_trades(tmp_path):
+    path = tmp_path / "j.jsonl"
+    duel.decide("equipe", {"MSFT": .1}, "", utc("2026-12-26T15:00"), path)
+    duel.decide("equipe", None, "rien de neuf", utc("2027-01-02T15:00"), path, "m")
+    entries = duel.load_journal(path)
+    assert entries[1]["garder"] is True
+    assert duel.orders_of("equipe", entries, pd.bdate_range("2026-12-28", periods=20)) == [(duel.START, {"MSFT": .1})]
+    with pytest.raises(ValueError, match="déjà scellée"):
+        duel.decide("equipe", None, "", utc("2027-01-03T15:00"), path, "m")
+
+
+@pytest.mark.parametrize("book, model", [("equipe", "m"), ("vous", "")])
+def test_keeping_needs_a_first_decision_by_an_agent(tmp_path, book, model):
+    with pytest.raises(ValueError, match="se scelle seul"):
+        duel.decide(book, None, "", utc("2027-01-02T15:00"), tmp_path / "j.jsonl", model)
+
+
+def test_keeping_still_names_its_model(tmp_path):
+    path = tmp_path / "j.jsonl"
+    duel.decide("solo", {"MSFT": .1}, "", utc("2026-12-26T15:00"), path)
+    with pytest.raises(ValueError, match="modèle"):
+        duel.decide("solo", None, "", utc("2027-01-02T15:00"), path)
+
+
+def ranking(**books):
+    return {k: {"label": duel.BOOKS[k], "rendement": gain, "sharpe": sharpe} for k, (gain, sharpe) in books.items()}
+
+
+def test_the_best_return_wins_and_benchmarks_cannot():
+    books = ranking(vous=(.10, .8), equipe=(.07, 1.2), solo=(.05, .9), regle=(.20, 2.), sp500=(.08, 1.))
+    text = duel.winner(books, True)
+    assert text.startswith("Gagnant : Vous (+10,00 %)") and "Corrigé du risque (Sharpe), c'est Équipe" in text
+    assert text.endswith("Fait moins bien que : Règle automatique.")
+    assert duel.winner(books, False).startswith("En tête, provisoire")
+    assert "aussi une fois corrigé" in duel.winner(ranking(vous=(.1, 2.), equipe=(0., 0.), solo=(0., 0.), regle=(0., 0.), sp500=(0., 0.)), True)
+    none = ranking(**dict.fromkeys(duel.BOOKS, (None, None)))
+    assert "pas commencé" in duel.winner(none, False)

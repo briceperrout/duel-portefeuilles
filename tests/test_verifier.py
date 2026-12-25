@@ -122,3 +122,57 @@ def test_forecasts_are_replayed_too():
         verifier.replay("previsions.jsonl", [alone | {"probabilites": alone["probabilites"] | {first: 1.5}}])
     with pytest.raises(verifier.Late):
         verifier.on_time("previsions.jsonl", alone, datetime(2026, 12, 28, 15, tzinfo=timezone.utc))
+
+
+def report(folder, text, week="2027-01-04", name="equipe.md"):
+    path = folder / "dossiers" / week / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_a_published_report_never_changes(repo):
+    folder, save = repo
+    path = report(folder, "raison")
+    save(lines("vous"))
+    verifier.check(folder)
+    path.write_text("autre raison", encoding="utf-8")
+    with pytest.raises(ValueError, match="equipe.md"):
+        verifier.check(folder)
+    save(lines("vous", "solo"))
+    path.write_text("raison", encoding="utf-8")
+    save(lines("vous", "solo", "equipe"))
+    with pytest.raises(ValueError, match="modifié ou supprimé"):      # remettre l'ancien texte n'efface pas la retouche
+        verifier.check(folder)
+
+
+def test_a_published_report_never_disappears_nor_moves(repo):
+    folder, save = repo
+    path = report(folder, "raison")
+    save(lines("vous"))
+    path.rename(path.with_name("autre.md"))
+    save(lines("vous", "solo"))
+    with pytest.raises(ValueError, match="equipe.md"):
+        verifier.check(folder)
+
+
+def test_a_new_report_must_be_published_before_the_open(repo):
+    folder, save = repo
+    published = save(lines("vous"))
+    report(folder, "raison")
+    save(lines("vous", "solo"))
+    at = lambda *when: datetime(*when, tzinfo=engine.NEW_YORK)
+    verifier.check(folder, published, at(2027, 1, 4, 9, 29))
+    done = verifier.git(folder, "rev-parse", "HEAD").strip()
+    report(folder, "ajouté après coup", name="6-suite.md")
+    save(lines("vous", "solo"), "--allow-empty")
+    with pytest.raises(verifier.Late, match="6-suite.md"):
+        verifier.check(folder, done, at(2027, 1, 4, 9, 30))
+
+
+def test_a_monday_catch_up_may_publish_its_reports(repo):
+    folder, save = repo
+    published = save(lines("vous"))
+    report(folder, "raison")
+    save(lines("vous", decision("solo", day=4)))      # lundi : exécution mardi
+    verifier.check(folder, published, datetime(2027, 1, 4, 18, tzinfo=engine.NEW_YORK))
