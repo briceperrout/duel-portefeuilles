@@ -26,6 +26,10 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
 ## Utilisation
 
 ```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt               # installation
+```
+
+```bash
 .venv/bin/python duel.py point                                                  # classement et tableau.html
 .venv/bin/python duel.py decider vous "MSFT 40, MC.PA 35" --pourquoi "..."      # poids en %, le reste en liquidités
 .venv/bin/python semaine.py                                                     # dossier de la semaine et état des agents
