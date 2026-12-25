@@ -28,7 +28,7 @@ th{color:var(--ink2);font-weight:500;font-size:13px}th:first-child,td:first-chil
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.cols section{margin:0}
 .why{border-top:1px solid var(--grid);padding:12px 0}.why p{margin:4px 0;white-space:pre-line}.meta{color:var(--ink2);font-size:13px}
 @media(max-width:600px){.plot{overflow-x:auto}.plot svg{width:640px}}
-details{margin-top:12px}summary{cursor:pointer;color:var(--ink2)}
+details{margin-top:12px}h3{font-size:15px;margin:16px 0 8px}.text{text-align:left;white-space:normal;min-width:260px}summary{cursor:pointer;color:var(--ink2)}
 """
 
 SCRIPT = """
@@ -101,6 +101,36 @@ def chart(books: dict, luck: pd.DataFrame) -> tuple[str, dict]:
     return "".join(parts), data
 
 
+def forecasts(data: dict | None) -> str:
+    """Section des prévisions notées : la note d'abord, puis ce que valent les pourcentages annoncés."""
+    if not data or not data["derniere"]:
+        return ""
+    notes, last = data["notes"], data["derniere"]
+    number = lambda v: f"{v:.3f}".replace(".", ",")
+    rank = lambda v: "–" if v is None else f"{v:+.2f}".replace(".", ",")
+    if notes["terminees"]:
+        rows = (f'<tr><td>Agent</td><td>{number(notes["erreur"])}</td><td>{pct(notes["bon_sens"], False)}</td><td>{rank(notes["classement"])}</td></tr>'
+                f'<tr><td>« La tendance continue »</td><td>{number(notes["erreur_tendance"])}</td><td>{pct(notes["bon_sens_tendance"], False)}</td><td>{rank(notes["classement_tendance"])}</td></tr>'
+                f'<tr><td>Pile ou face</td><td>0,250</td><td>50,0 %</td><td>0,00</td></tr>')
+        sure = notes["gain_90"]
+        verdict = ("Trop peu de semaines pour conclure." if sure is None else "L’agent fait mieux que pile ou face." if sure[0] > 0 else
+                   "L’agent fait moins bien que pile ou face." if sure[1] < 0 else "L’écart avec pile ou face peut venir de la chance.")
+        bands = "".join(f'<tr><td>{c["tranche"]}</td><td>{c["nombre"]}</td><td>{pct(c["annonce"], False)}</td><td>{pct(c["reel"], False)}</td></tr>'
+                        for c in notes["calibration"])
+        body = (f'<div class="scroll"><table><tr><th>Qui prévoit</th><th>Erreur (0 = parfait)</th><th>Bon sens</th><th>Classement</th></tr>{rows}</table></div>'
+                f'<p class="meta">Bon sens : part des avis du bon côté de 50 %. Classement : 1 si les actions les mieux notées font toujours mieux, 0 pour le hasard.</p>'
+                f'<p class="meta">{notes["terminees"]} prévisions terminées sur {notes["semaines"]} semaines, {notes["en_cours"]} en cours. {verdict}</p>'
+                f'<h3>Quand il annonce un pourcentage, a-t-il raison ?</h3><div class="scroll"><table><tr><th>Annoncé</th><th>Prévisions</th>'
+                f'<th>Moyenne annoncée</th><th>Réussite réelle</th></tr>{bands}</table></div>')
+    else:
+        body = f'<p class="sub">{notes["en_cours"]} prévisions en cours. Les premières notes arrivent après vingt séances.</p>'
+    items = "".join(f'<tr><td>{html.escape(t)}</td><td>{pct(p, False)}</td><td class="text">{html.escape(last["pourquoi"].get(t, ""))}</td></tr>'
+                    for t, p in sorted(last["probabilites"].items(), key=lambda i: -i[1]))
+    return (f'<section style="margin-top:16px"><h2>Prévisions notées</h2><p class="meta">Chaque semaine, un agent estime pour vingt actions tirées au '
+            f'sort la probabilité de battre le S&amp;P 500 sur vingt séances.</p>{body}<details><summary>Dernière série, semaine du {day(last["semaine"])}'
+            f'</summary><div class="scroll"><table><tr><th>Action</th><th>Probabilité</th><th class="text">Raison</th></tr>{items}</table></div></details></section>')
+
+
 def render(result: dict, note: str = "") -> str:
     books, luck = result["books"], result["hasard"]
     started = any(len(b["nav"]) for b in books.values())
@@ -140,7 +170,7 @@ def render(result: dict, note: str = "") -> str:
             f'<th>Volatilité</th><th>Sharpe</th><th>Bat le hasard</th></tr>{rows}</table></div><p class="meta">« Bat le hasard » : part des 500 portefeuilles '
             f'de huit actions tirées au sort qui font moins bien. Volatilité et Sharpe après 20 séances.</p></section>'
             f'<section><h2>Valeur des portefeuilles</h2>{plot}</section><div class="cols">{cards}</div>'
-            f'<section style="margin-top:16px"><h2>Décisions scellées</h2>{log}</section>'
+            f'{forecasts(result.get("previsions"))}<section style="margin-top:16px"><h2>Décisions scellées</h2>{log}</section>'
             f'<p class="meta">Jeu éducatif. Rien ici n’est un conseil en investissement.</p></main>'
             f'<script type="application/json" id="data">{safe}</script><script>{SCRIPT}</script></html>')
 

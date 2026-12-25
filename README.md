@@ -23,6 +23,21 @@ avec de l'argent **fictif**. Aucun ordre n'est passé et rien ici n'est un conse
 | S&P 500 | ETF SPY acheté au départ et conservé |
 | Hasard | 500 portefeuilles de huit actions du S&P 100 tirées au sort et conservées |
 
+## Prévisions notées
+
+Un classement final ne dit pas si les agents prévoient bien : la chance y pèse trop. Chaque semaine, un agent estime donc,
+pour vingt actions du S&P 100 tirées au sort, la probabilité de battre le S&P 500 sur les vingt séances suivantes. Les
+probabilités sont scellées dans `previsions.jsonl` avant l'ouverture, puis notées sans intervention.
+
+- **Erreur** : score de Brier, moyenne de (probabilité − résultat)². 0 est parfait, 0,25 correspond à « 50 % partout ».
+- **Bon sens** : part des avis du bon côté de 50 %.
+- **Classement** : corrélation de rang entre probabilités et écarts réels.
+- **Repères** : pile ou face, et une règle mécanique « la tendance continue » (55 % si l'action a battu l'indice sur six mois).
+- **Marge d'erreur** : intervalle à 90 % par blocs de quatre semaines, car les fenêtres se chevauchent.
+
+Vingt-deux séries sont prévues, soit 440 prévisions. Elles ne valent pas 440 essais indépendants. Ces prévisions sont à
+côté du duel : elles ne changent ni les portefeuilles ni leurs règles.
+
 ## Utilisation
 
 ```bash
@@ -33,6 +48,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt              
 .venv/bin/python duel.py point                                                  # classement et tableau.html
 .venv/bin/python duel.py decider vous "MSFT 40, MC.PA 35" --pourquoi "..."      # poids en %, le reste en liquidités
 .venv/bin/python semaine.py                                                     # dossier de la semaine et état des agents
+.venv/bin/python previsions.py sceller dossiers/2027-01-04                       # scelle les prévisions de la semaine
 ./sceller.sh equipe dossiers/2027-01-04/equipe.json                             # scelle la décision d’un agent
 .venv/bin/python -m pytest                                                      # tests, sans réseau
 ```

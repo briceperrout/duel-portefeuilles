@@ -35,3 +35,15 @@ def test_reason_is_escaped():
 
 def test_french_numbers():
     assert dashboard.pct(.1234) == "+12,3 %" and dashboard.pct(None) == "–"
+
+
+def test_forecast_section():
+    last = {"semaine": "2026-12-28", "probabilites": {"AAPL": .56}, "pourquoi": {"AAPL": "<i>raison</i>"}}
+    waiting = {"notes": {"terminees": 0, "en_cours": 20, "semaines": 0}, "derniere": last}
+    page = dashboard.render(fake(1) | {"previsions": waiting})
+    assert "20 prévisions en cours" in page and "56,0 %" in page and "<i>raison" not in page
+    notes = {"terminees": 200, "en_cours": 80, "semaines": 10, "erreur": .246, "erreur_tendance": .251, "gain": .004, "gain_90": (-.001, .009),
+             "bon_sens": .53, "bon_sens_tendance": .49, "part_reussie": .49, "classement": .04, "classement_tendance": None,
+             "calibration": [{"tranche": "55 à 60 %", "nombre": 40, "annonce": .57, "reel": .55}]}
+    assert "peut venir de la chance" in dashboard.render(fake(60) | {"previsions": {"notes": notes, "derniere": last}})
+    assert "Prévisions notées" not in dashboard.render(fake(1) | {"previsions": {"notes": waiting["notes"], "derniere": None}})

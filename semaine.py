@@ -15,6 +15,7 @@ import pandas as pd
 import dossier
 import duel
 import engine
+import previsions
 from dashboard import write
 
 
@@ -47,6 +48,7 @@ def main() -> None:
     for book in result["books"].values():
         print(book["label"], *(f"{book[k]:+.2%}" if book[k] is not None else "–" for k in ("rendement", "perte_max")),
               "bat le hasard :", "–" if book["mieux_que_hasard"] is None else f"{book['mieux_que_hasard']:.0%}")
+    print(previsions.summary(result["previsions"]["notes"]))
     monday = next_monday(datetime.now(timezone.utc))
     if monday >= duel.END:
         print("TERMINÉ : plus aucune décision à prendre, dernière séance le", duel.END.date())
@@ -58,6 +60,8 @@ def main() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     dossier.build().to_csv(folder / "chiffres.csv", index_label="ticker")
     write_states(result, folder)
+    if monday <= previsions.LAST_WEEK:
+        (folder / "panel.json").write_text(json.dumps(previsions.panel(monday)), encoding="utf-8")
     print("DOSSIER :", folder)
 
 

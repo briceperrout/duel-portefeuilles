@@ -1,0 +1,102 @@
+import json
+from datetime import datetime, timezone
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import duel
+import previsions as pv
+
+MONDAY = pd.Timestamp("2026-12-28")
+
+
+def utc(text):
+    return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def folder(tmp_path):
+    place = tmp_path / "2026-12-28"
+    place.mkdir()
+    names = pv.panel(MONDAY)
+    pd.DataFrame({"perf_6m": [.2] * 10 + [-.2] * 10 + [0]}, index=pd.Index([*names, "SPY"], name="ticker")).to_csv(place / "chiffres.csv")
+    (place / "previsions.json").write_text(json.dumps({"probabilites": {t: 60 for t in names}}))
+    return place
+
+
+def test_panel_is_random_but_fixed():
+    assert pv.panel(MONDAY) == pv.panel(MONDAY) != pv.panel(MONDAY + pd.Timedelta(days=7))
+    assert len(set(pv.panel(MONDAY))) == 20 and "GOOG" not in pv.panel(MONDAY)
+
+
+def test_seal_then_refuse_a_second_series(folder, tmp_path):
+    path = tmp_path / "p.jsonl"
+    entry = pv.seal(folder, utc("2026-12-26T10:00"), path)
+    assert set(entry["probabilites"].values()) == {.6} and sorted(set(entry["tendance"].values())) == [.45, .55]
+    with pytest.raises(ValueError, match="déjà scellées"):
+        pv.seal(folder, utc("2026-12-27T10:00"), path)
+
+
+def test_seal_refuses_a_late_or_early_folder(folder, tmp_path):
+    with pytest.raises(ValueError, match="semaine à venir"):
+        pv.seal(folder, utc("2027-01-02T10:00"), tmp_path / "p.jsonl")
+
+
+@pytest.mark.parametrize("change", [{"AAPL2": 50}, {"FIRST": 100}, {"FIRST": 0}, {"FIRST": float("nan")}])
+def test_seal_refuses_bad_forecasts(folder, tmp_path, change):
+    chances = {t: 60 for t in pv.panel(MONDAY)}
+    chances |= {(pv.panel(MONDAY)[0] if t == "FIRST" else t): p for t, p in change.items()}
+    (folder / "previsions.json").write_text(json.dumps({"probabilites": chances}))
+    with pytest.raises(ValueError):
+        pv.seal(folder, utc("2026-12-26T10:00"), tmp_path / "p.jsonl")
+
+
+def entry(week="2026-12-28", made="2026-12-26T10:00:00+00:00", **chances):
+    return {"semaine": week, "fait_le": made, "probabilites": chances, "tendance": dict.fromkeys(chances, .55)}
+
+
+def test_outcome_runs_from_next_open_to_twentieth_close():
+    days = pd.DatetimeIndex(["2026-12-24", *pd.bdate_range("2026-12-28", periods=21)])
+    opens = pd.DataFrame({"A": 100.0, "B": 100.0, "SPY": 100.0}, index=days)
+    closes = pd.DataFrame({"A": 1.0, "B": 1000.0, "SPY": 1.0}, index=days)      # trompeur hors des bonnes dates
+    closes.loc[days[20]] = [106.0, 104.0, 105.0]                                # vingtième séance
+    rows = pv.outcomes([entry(A=.6, B=.6)], opens, closes).set_index("ticker")
+    assert rows["reussi"].to_dict() == {"A": 1, "B": 0}
+    assert rows.loc["A", "ecart"] == pytest.approx(.01)
+
+
+def test_unfinished_forecasts_are_not_scored():
+    days = pd.bdate_range("2026-12-28", periods=19)
+    flat = pd.DataFrame({"A": 1.0, "SPY": 1.0}, index=days)
+    assert pv.score(pv.outcomes([entry(A=.6)], flat, flat)) == {"terminees": 0, "en_cours": 1, "semaines": 0}
+    assert pv.score(pv.outcomes([], flat, flat))["en_cours"] == 0
+
+
+def rows(p, reussi, weeks=1):
+    return pd.DataFrame({"semaine": np.repeat(range(weeks), len(p) // weeks), "ticker": "A", "p": p, "tendance": .55, "ecart": 0, "reussi": reussi})
+
+
+def test_scores_by_hand():
+    notes = pv.score(rows([.6, .6, .4, .5], [1, 0, 0, 1]))
+    assert notes["erreur"] == pytest.approx((.16 + .36 + .16 + .25) / 4)
+    assert notes["bon_sens"] == pytest.approx(2 / 3)      # 50 % n'est pas un avis
+    assert notes["gain_90"] is None
+    assert {c["tranche"]: (c["nombre"], c["reel"]) for c in notes["calibration"]} == {
+        "moins de 45 %": (1, 0), "50 à 55 %": (1, 1), "60 % et plus": (2, .5)}
+
+
+def test_coin_flip_and_real_skill_are_told_apart():
+    rng = np.random.default_rng(3)
+    truth = rng.choice([.35, .65], 440)
+    result = (rng.random(440) < truth).astype(float)
+    skilled, coin = pv.score(rows(truth, result, 22)), pv.score(rows(np.full(440, .5), result, 22))
+    assert skilled["gain_90"][0] > 0
+    assert coin["gain"] == 0 and coin["bon_sens"] is None
+
+
+def test_ranking_rewards_order_not_boldness():
+    data = pd.DataFrame({"semaine": 1, "p": [.48, .49, .50, .51], "ecart": [-.2, -.1, .1, .3]})
+    assert pv._ranking(data, "p") == pytest.approx(1)
+    assert pv._ranking(data.assign(ecart=-data["ecart"]), "p") == pytest.approx(-1)
+    assert pv._ranking(data.assign(p=.5), "p") is None

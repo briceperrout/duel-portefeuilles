@@ -137,7 +137,9 @@ def standings() -> dict:
     for data in books.values():
         data["mieux_que_hasard"] = (float((luck.iloc[-1] < data["nav"].iloc[-1]).mean())
                                     if len(luck) and len(data["nav"]) else None)
-    return {"books": books, "hasard": luck, "derniere_seance": closes.index[-1]}
+    from previsions import report
+
+    return {"books": books, "hasard": luck, "derniere_seance": closes.index[-1], "previsions": report(opens, closes)}
 
 
 def main() -> None:
@@ -158,12 +160,14 @@ def main() -> None:
         print(f"Décision n° {entry['n']} scellée ({BOOKS[args.portefeuille]}), empreinte {entry['hash'][:12]}")
         return
     from dashboard import write
+    from previsions import summary
 
     result = standings()
     for data in result["books"].values():
         score = "en attente de la première séance" if data["rendement"] is None else (
             f"{data['rendement']:+.2%}, perte max {data['perte_max']:.2%}, mieux que {data['mieux_que_hasard']:.0%} des tirages")
         print(f"{data['label']:<16} {score}")
+    print(summary(result["previsions"]["notes"]))
     print(f"Tableau de bord : {write(result, ROOT / 'tableau.html')}")
 
 
