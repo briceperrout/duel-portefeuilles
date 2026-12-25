@@ -55,8 +55,10 @@ def test_group_row_and_opinions():
     team = {"nombre": 200, "erreur": .244, "bon_sens": .54, "classement": .05, "gain": .002, "gain_90": (.001, .003),
             "bon_sens_accord": .55, "bon_sens_desaccord": None}
     notes = {"terminees": 200, "en_cours": 0, "semaines": 10, "erreur": .246, "erreur_tendance": .251, "gain_90": None, "bon_sens": .53,
-             "bon_sens_tendance": .49, "classement": None, "classement_tendance": None, "groupe": team, "calibration": []}
+             "bon_sens_tendance": .49, "classement": None, "classement_tendance": None, "groupe": team, "calibration": [],
+             "roles": [{"role": "valorisation", "nombre": 180, "erreur": .243, "bon_sens": .55, "classement": .07}]}
     page = dashboard.render(fake(1) | {"previsions": {"notes": notes, "derniere": last, "groupe": group}})
+    assert "<td>Valorisation</td><td>0,243</td>" in page and "peut venir de la chance" in page
     assert "Moyenne de cinq agents" in page and "La moyenne fait mieux que l’agent seul" in page
     assert "51,2 %" in page and "46 % à 56 %" in page
     old = dashboard.render(fake(1) | {"previsions": {"notes": notes, "derniere": last, "groupe": group | {"semaine": "2026-12-21"}}})

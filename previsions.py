@@ -25,7 +25,9 @@ import engine
 
 JOURNAL = duel.ROOT / "previsions.jsonl"
 SIZE, HORIZON = 20, 20                        # actions par semaine, séances
-OPINIONS = 5                                  # avis moyennés, le premier est celui de l'agent seul
+ROLES = ["généraliste", "tendance", "valorisation", "révisions", "actualité et risque"]      # le premier est l'agent seul
+OPINIONS = len(ROLES)
+ROLES_SINCE = pd.Timestamp("2027-01-04")      # avant : cinq fois le même généraliste, comme point de comparaison
 LAST_WEEK = duel.END - pd.Timedelta(days=35)  # après, vingt séances ne tiennent plus avant la fin du duel
 TREND = 0.05                                  # la règle mécanique annonce 55 % ou 45 %
 BINS = [0, .45, .5, .55, .6, 1]
@@ -98,7 +100,8 @@ def seal_group(folder: Path, now: datetime | None = None, path: Path = JOURNAL) 
     others = [_read(folder / f"previsions-{i}.json", monday)[0] for i in range(2, OPINIONS + 1)]
     opinions = [mine[0]["probabilites"], *others]
     mean = {t: round(float(np.mean([o[t] for o in opinions])), 4) for t in panel(monday)}
-    return _append({"semaine": folder.name, "fait_le": now.isoformat(timespec="seconds"), "avis": opinions, "moyenne": mean}, entries, path)
+    return _append({"semaine": folder.name, "fait_le": now.isoformat(timespec="seconds"), "avis": opinions, "moyenne": mean,
+                    "specialites": ROLES if monday >= ROLES_SINCE else None}, entries, path)
 
 
 def outcomes(entries: list[dict], opens: pd.DataFrame, closes: pd.DataFrame) -> pd.DataFrame:
@@ -118,8 +121,9 @@ def outcomes(entries: list[dict], opens: pd.DataFrame, closes: pd.DataFrame) -> 
             rows.append({"semaine": entry["semaine"], "ticker": ticker, "p": chance, "tendance": entry["tendance"][ticker],
                          "moyenne": group["moyenne"][ticker] if group else np.nan,
                          "desaccord": float(np.std([o[ticker] for o in group["avis"]])) if group else np.nan,
+                         **({f"avis_{r}": o[ticker] for r, o in zip(group["specialites"], group["avis"])} if group and group.get("specialites") else {}),
                          "ecart": gap, "reussi": float(gap > 0) if gap == gap else np.nan})
-    return pd.DataFrame(rows, columns=["semaine", "ticker", "p", "tendance", "moyenne", "desaccord", "ecart", "reussi"])
+    return pd.DataFrame(rows, columns=["semaine", "ticker", "p", "tendance", "moyenne", "desaccord", *(f"avis_{r}" for r in ROLES), "ecart", "reussi"])
 
 
 def _interval(gain: pd.Series, draws: int = 2000, block: int = 4) -> tuple[float, float] | None:
@@ -157,6 +161,15 @@ def _group(done: pd.DataFrame) -> dict | None:
             "bon_sens_accord": _side(done[~split], "moyenne"), "bon_sens_desaccord": _side(done[split], "moyenne")}
 
 
+def _roles(done: pd.DataFrame) -> list[dict]:
+    """Notes de chaque spécialité, sur les semaines où elles existent."""
+    done = done.dropna(subset=[c for c in done if c.startswith("avis_")])
+    if done.empty or "avis_tendance" not in done:
+        return []
+    return [{"role": r, "nombre": len(done), "erreur": float(((done[f"avis_{r}"] - done["reussi"]) ** 2).mean()),
+             "bon_sens": _side(done, f"avis_{r}"), "classement": _ranking(done, f"avis_{r}")} for r in ROLES]
+
+
 def score(rows: pd.DataFrame) -> dict:
     """Notes sur les prévisions terminées. Erreur = score de Brier : 0 parfait, 0,25 pour qui répond toujours 50 %."""
     done = rows.dropna(subset=["reussi"])
@@ -168,7 +181,7 @@ def score(rows: pd.DataFrame) -> dict:
     return result | {
         "erreur": float(error["p"].mean()), "erreur_tendance": float(error["tendance"].mean()),
         "gain": float(.25 - error["p"].mean()), "gain_90": _interval((.25 - error["p"]).groupby(done["semaine"]).mean()),
-        "bon_sens": _side(done, "p"), "bon_sens_tendance": _side(done, "tendance"), "groupe": _group(done),
+        "bon_sens": _side(done, "p"), "bon_sens_tendance": _side(done, "tendance"), "groupe": _group(done), "roles": _roles(done),
         "classement": _ranking(done, "p"), "classement_tendance": _ranking(done, "tendance"),
         "part_reussie": float(done["reussi"].mean()),
         "calibration": [{"tranche": name, "nombre": len(g), "annonce": float(g["p"].mean()), "reel": float(g["reussi"].mean())}

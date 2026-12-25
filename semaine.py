@@ -25,20 +25,21 @@ def next_monday(now: datetime) -> pd.Timestamp:
     return day - pd.Timedelta(days=day.weekday())
 
 
-def state(book: dict) -> dict:
+def state(book: dict, change: pd.DataFrame) -> dict:
     """Ce qu'un agent a le droit de savoir : son portefeuille, son résultat et sa dernière décision."""
     percent = lambda weights: {t: round(w * 100, 2) for t, w in sorted(weights.items(), key=lambda i: -i[1])}
     held = book["poids"]
     return {"poids_actuels": percent(held or book["vise"]),
             "liquidites": round((1 - sum((held or book["vise"]).values())) * 100, 2),
+            "risque": dossier.portfolio_risk(held or book["vise"], change),
             "valeur": round(float(book["nav"].iloc[-1]), 2) if len(book["nav"]) else engine.CAPITAL,
             "rendement": book["rendement"], "perte_max": book["perte_max"],
             "derniere_decision": {k: book["decisions"][-1][k] for k in ("decide_le", "pourquoi")} if book["decisions"] else None}
 
 
-def write_states(result: dict, folder: Path) -> None:
+def write_states(result: dict, folder: Path, change: pd.DataFrame) -> None:
     for name in duel.CLAUDE:
-        text = json.dumps(state(result["books"][name]), ensure_ascii=False, indent=1)
+        text = json.dumps(state(result["books"][name], change), ensure_ascii=False, indent=1)
         (folder / f"etat-{name}.json").write_text(text, encoding="utf-8")
 
 
@@ -57,9 +58,7 @@ def main() -> None:
     if (folder / "equipe.json").exists() and (folder / "solo.json").exists():
         print("DÉJÀ FAIT :", folder)
         return
-    folder.mkdir(parents=True, exist_ok=True)
-    dossier.build().to_csv(folder / "chiffres.csv", index_label="ticker")
-    write_states(result, folder)
+    write_states(result, folder, dossier.save(folder))
     if monday <= previsions.LAST_WEEK:
         (folder / "panel.json").write_text(json.dumps(previsions.panel(monday)), encoding="utf-8")
     print("DOSSIER :", folder)

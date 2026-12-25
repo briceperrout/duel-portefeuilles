@@ -24,9 +24,9 @@ Consignes communes à tous les agents, à recopier dans chaque demande :
 
 | Rôle | Lit | Écrit | Travail |
 |---|---|---|---|
-| Marché | chiffres.csv | 1-marche.md | Tendances, secteurs, volatilité, risques groupés. Pas de web. 400 à 700 mots |
+| Marché | chiffres.csv, liens.csv, correlations.csv | 1-marche.md | Tendances, secteurs, volatilité, groupes d'actions qui bougent ensemble (mesurés, plus devinés). Pas de web. 400 à 700 mots |
 | Actualité | chiffres.csv, web | 2-actualite.md | Faits datés de la semaine passée, calendrier à venir, liens. Une douzaine de recherches au plus. Signaler le non confirmé. 500 à 800 mots |
-| Fondamentaux | chiffres.csv, web | 3-fondamentaux.md | Résultats publiés dans la semaine, valorisations, données douteuses. Huit recherches au plus. 500 à 800 mots |
+| Fondamentaux | chiffres.csv, web | 3-fondamentaux.md | Résultats publiés dans la semaine, valorisations, révisions des prévisions de bénéfices (rev_benef, analystes_hausse, analystes_baisse), données douteuses. Huit recherches au plus. 500 à 800 mots |
 
 Les analystes donnent des éléments, jamais de portefeuille ni de poids.
 
@@ -37,10 +37,21 @@ En parallèle, une fois les trois rapports écrits, sans web (tout le monde déc
 - **Haussier** : lit 1, 2, 3 et chiffres.csv, écrit 4-haussier.md (8 à 10 meilleures occasions, ce qui prouverait qu'il a tort).
 - **Baissier** : lit 1, 2, 3 et chiffres.csv, écrit 5-baissier.md (risques, paris qui tomberaient ensemble, refuges).
 - **Agent seul** : lit 1, 2, 3, chiffres.csv et etat-solo.json, écrit solo.json et solo.md.
-- **Cinq prévisionnistes**, seulement si panel.json existe : chacun lit 1, 2, 3, chiffres.csv et panel.json, et écrit son propre
-  fichier : previsions.json pour le premier, previsions-2.json à previsions-5.json pour les autres. Ils ne gèrent aucun
-  portefeuille, reçoivent exactement la même demande et ignorent les réponses des autres. Leur recopier ceci, sans rien
-  ajouter sur les notes passées :
+- **Cinq prévisionnistes**, seulement si panel.json existe. Ils ne gèrent aucun portefeuille et ignorent les réponses des
+  autres. Le premier garde toujours la même demande générale : c'est l'« agent seul » que l'on suit depuis le début. Les quatre
+  autres ont une spécialité et ne lisent que leurs fichiers, pour que leurs avis soient vraiment différents.
+
+| N° | Écrit | Lit, avec panel.json et chiffres.csv | Spécialité à recopier |
+|---|---|---|---|
+| 1 | previsions.json | 1, 2, 3 | aucune |
+| 2 | previsions-2.json | 1-marche.md | « Tu juges seulement par les prix : tendance, essoufflement, volatilité, écart au plus haut et à la moyenne. Demande-toi si le mouvement va durer ou s'inverser, sans supposer l'un ou l'autre. » |
+| 3 | previsions-3.json | 3-fondamentaux.md | « Tu juges seulement par la valeur : prix payé, croissance, marge, qualité, comparés au secteur. Ignore la tendance du cours, même forte. » |
+| 4 | previsions-4.json | 3-fondamentaux.md | « Tu juges seulement par ce que les analystes changent : variation des prévisions de bénéfices sur 30 et 90 jours, nombre de hausses et de baisses, résultats à venir. Cherche les écarts entre ces révisions et le mouvement du cours. » |
+| 5 | previsions-5.json | 2-actualite.md, liens.csv | « Tu juges seulement par l'actualité et le risque : événements datés, sensibilité au marché, actions qui bougent ensemble. Si un même événement touche plusieurs actions, donne des avis cohérents entre elles. » |
+
+  Ajouter pour les numéros 2 à 5 : « Tiens-toi à ta spécialité, même si tu penses que les autres diraient autre chose : la
+  moyenne des cinq avis est utile si chacun apporte une information différente. » Recopier à tous ceci, sans rien ajouter
+  sur les notes passées :
 
 > Pour chaque action de panel.json, quelle est la probabilité que son rendement (dividendes compris) dépasse celui du
 > S&P 500 (SPY), entre l'ouverture du lundi de la semaine à venir et la clôture de la vingtième séance ? Notation : score de
@@ -53,6 +64,9 @@ En parallèle, une fois les trois rapports écrits, sans web (tout le monde déc
 
 Puis **le directeur des risques** : lit 1 à 5, chiffres.csv et etat-equipe.json, écrit equipe.json et equipe.md. Il tranche
 chaque désaccord au lieu de couper la poire en deux.
+
+Les deux décideurs lisent aussi liens.csv, et leur fichier d'état donne l'agitation de leur portefeuille, son nombre de paris
+vraiment différents et la part du risque de chaque ligne. Le haussier et le baissier lisent aussi liens.csv.
 
 Aux deux décideurs, ajouter : « Ne change que ce qu'un fait nouveau justifie : chaque échange coûte, et ne rien faire est
 une vraie décision. Évite les lignes de moins de 3 % et les paris en double. » Format du fichier JSON :

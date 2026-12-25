@@ -126,11 +126,16 @@ def forecasts(data: dict | None) -> str:
                    "L’agent fait moins bien que pile ou face." if sure[1] < 0 else "L’écart avec pile ou face peut venir de la chance.")
         bands = "".join(f'<tr><td>{c["tranche"]}</td><td>{c["nombre"]}</td><td>{pct(c["annonce"], False)}</td><td>{pct(c["reel"], False)}</td></tr>'
                         for c in notes["calibration"])
+        lines = "".join(f'<tr><td>{r["role"].capitalize()}</td><td>{number(r["erreur"])}</td><td>{pct(r["bon_sens"], False)}</td><td>{rank(r["classement"])}</td></tr>'
+                        for r in notes.get("roles", []))
+        roles = "" if not lines else (
+            f'<h3>Quelle spécialité prévoit le mieux ?</h3><div class="scroll"><table><tr><th>Spécialité</th><th>Erreur</th><th>Bon sens</th><th>Classement</th></tr>'
+            f'{lines}</table></div><p class="meta">{notes["roles"][0]["nombre"]} prévisions par spécialité. Avec cinq candidates, la première place peut venir de la chance.</p>')
         body = (f'<div class="scroll"><table><tr><th>Qui prévoit</th><th>Erreur (0 = parfait)</th><th>Bon sens</th><th>Classement</th></tr>{rows}</table></div>'
                 f'<p class="meta">Bon sens : part des avis du bon côté de 50 %. Classement : 1 si les actions les mieux notées font toujours mieux, 0 pour le hasard.</p>'
                 f'<p class="meta">{notes["terminees"]} prévisions terminées sur {notes["semaines"]} semaines, {notes["en_cours"]} en cours. {verdict}{helps}</p>'
                 f'<h3>Quand il annonce un pourcentage, a-t-il raison ?</h3><div class="scroll"><table><tr><th>Annoncé</th><th>Prévisions</th>'
-                f'<th>Moyenne annoncée</th><th>Réussite réelle</th></tr>{bands}</table></div>')
+                f'<th>Moyenne annoncée</th><th>Réussite réelle</th></tr>{bands}</table></div>{roles}')
     else:
         body = f'<p class="sub">{notes["en_cours"]} prévisions en cours. Les premières notes arrivent après vingt séances.</p>'
     whole = lambda v: f"{v:.0%}".replace("%", " %")

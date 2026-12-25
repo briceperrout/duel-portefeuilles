@@ -35,7 +35,9 @@ probabilités sont scellées dans `previsions.jsonl` avant l'ouverture, puis not
 - **Classement** : corrélation de rang entre probabilités et écarts réels.
 - **Repères** : pile ou face, et une règle mécanique « la tendance continue » (55 % si l'action a battu l'indice sur six mois).
 - **Moyenne de cinq agents** : cinq agents répondent séparément à la même question ; le premier sert aussi d'« agent seul ». La
-  moyenne réduit la part de hasard de chaque réponse, pas les erreurs communes : c'est le même modèle et le même dossier.
+  première semaine, ce sont cinq généralistes, dont les avis étaient presque identiques (corrélation d'environ 0,9). Depuis le
+  4 janvier 2027, quatre d'entre eux ont une spécialité (tendance, valorisation, révisions des analystes, actualité et risque)
+  et ne lisent que les fichiers qui s'y rapportent.
 - **Désaccord** : écart-type des cinq avis. On regarde si les erreurs sont plus fréquentes quand les avis divergent.
 - **Marge d'erreur** : intervalle à 90 % par blocs de quatre semaines, car les fenêtres se chevauchent.
 
@@ -66,4 +68,7 @@ Le déroulé de chaque semaine est dans [PROTOCOLE.md](PROTOCOLE.md).
 - Six mois et cinq portefeuilles : une victoire ne prouve pas une compétence. Comparer au hasard et au risque pris.
 - Les agents ne donnent pas deux fois la même réponse. Leurs rapports sont conservés dans `dossiers/`, pas leur hasard.
 - L'agent qui coordonne l'expérience connaît le portefeuille adverse, pas ceux qui décident.
+- Tous les agents utilisent le même modèle, Claude Opus 5.6 au départ du duel : leur accord ne prouve rien.
+- Depuis le 4 janvier 2027, le dossier contient aussi les révisions de bénéfices et les corrélations mesurées. Les décisions de
+  départ ont été prises sans elles.
 - Les cours viennent de Yahoo ; l'ouverture est supposée accessible au prix affiché.

@@ -137,3 +137,12 @@ def test_group_is_compared_on_the_same_forecasts():
     assert group["gain"] == pytest.approx((.04 + .64 + .64) / 3 - group["erreur"])
     assert group["bon_sens_accord"] == .5 and group["bon_sens_desaccord"] is None
     assert pv.score(rows([.6], [1]))["groupe"] is None
+
+
+def test_specialties_are_scored_only_once_they_exist(tmp_path):
+    first = pv.score(rows([.6], [1]))
+    assert first["roles"] == []
+    opinions = {f"avis_{r}": [.6, .4] for r in pv.ROLES} | {"avis_valorisation": [.9, .1]}
+    scored = pv.score(rows([.6, .4], [1, 0]).assign(**opinions))["roles"]
+    assert [r["role"] for r in scored] == pv.ROLES
+    assert min(scored, key=lambda r: r["erreur"])["role"] == "valorisation"

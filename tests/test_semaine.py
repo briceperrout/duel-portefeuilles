@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+import pandas as pd
 import pytest
 
 import semaine
@@ -20,7 +21,7 @@ def test_states_reveal_only_their_own_book(tmp_path):
     result = fake(5)
     result["books"]["vous"]["vise"] = {"SECRET": 1.0}
     result["books"]["equipe"]["poids"] = {"AAPL": .1499, "XLV": .26}
-    semaine.write_states(result, tmp_path)
+    semaine.write_states(result, tmp_path, pd.DataFrame({"AAPL": [.01, -.01], "XLV": [.02, 0]}))
     assert sorted(p.name for p in tmp_path.iterdir()) == ["etat-equipe.json", "etat-solo.json"]
     assert "SECRET" not in "".join(p.read_text() for p in tmp_path.iterdir())
     team = json.loads((tmp_path / "etat-equipe.json").read_text())
